@@ -220,7 +220,7 @@
     }
     $("month-label").textContent = label;
     $("month-slider").setAttribute("aria-valuetext", valuetext);
-    $("regions-line").textContent = region(state.a).name + " and " + region(state.b).name;
+    if (activeTab === "comparison") $("regions-line").textContent = region(state.a).name + " and " + region(state.b).name;
     var note = $("region-note");
     var notes = [];
     if (state.a === "WEM" || state.b === "WEM") notes.push(C.notes.WEM);
@@ -889,6 +889,7 @@
   }
 
   function renderCharts() {
+    if ($("tab-comparison").hidden) return;
     pairMount("pair-week", "week-a", "week-b", window.innerWidth < 720 ? 520 : 440);
     pairMount("pair-prof", "prof-a", "prof-b", 340);
     pairMount("pair-month", "month-a", "month-b", 340);
@@ -972,6 +973,462 @@
     }
   }
 
+
+  /* ---------- Why interval data: estimated charges from published rates ---------- */
+  var R = window.RATES || null;
+  var WHY_LABEL = "Estimate using published rates, not a quote; actual savings depend on the customer's contract and interval data";
+  var whyState = { region: "NSW1", source: null, kwh: 20 };
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function whySources(rid) {
+    if (!R) return [];
+    return R.sources.filter(function (s) { return s.region === rid; });
+  }
+  function whyIsReference(s) { return s.kind.indexOf("(CDR)") < 0; }
+  function whyOptionLabel(s) {
+    if (whyIsReference(s)) return s.provider + ": " + s.plan_name;
+    var extra = s.n_similar > 0 ? " (and " + s.n_similar + " similar plan" + (s.n_similar > 1 ? "s" : "") + ")" : "";
+    return s.plan_name + (s.kind.indexOf("standing") >= 0 ? " (standing offer)" : "") + extra;
+  }
+  function whySourceById(id) {
+    for (var i = 0; i < R.sources.length; i++) if (R.sources[i].id === id) return R.sources[i];
+    return null;
+  }
+  function whyFillSources() {
+    var sel = $("why-source");
+    var list = whySources(whyState.region);
+    if (!list.length) {
+      sel.innerHTML = '<option value="">No published rates loaded</option>';
+      whyState.source = null;
+      return;
+    }
+    var html = "", refs = list.filter(whyIsReference), cdr = list.filter(function (s) { return !whyIsReference(s); });
+    if (refs.length) {
+      html += '<optgroup label="Reference rates (regulator)">';
+      refs.forEach(function (s) { html += '<option value="' + s.id + '">' + escapeHtml(whyOptionLabel(s)) + "</option>"; });
+      html += "</optgroup>";
+    }
+    var byProv = {};
+    cdr.forEach(function (s) { (byProv[s.provider] = byProv[s.provider] || []).push(s); });
+    Object.keys(byProv).sort().forEach(function (prov) {
+      html += '<optgroup label="' + escapeHtml(prov) + ' (retailer plans)">';
+      byProv[prov].forEach(function (s) { html += '<option value="' + s.id + '">' + escapeHtml(whyOptionLabel(s)) + "</option>"; });
+      html += "</optgroup>";
+    });
+    sel.innerHTML = html;
+    var ok = list.some(function (s) { return s.id === whyState.source; });
+    if (!ok) whyState.source = (refs[0] || list[0]).id;
+    sel.value = whyState.source;
+  }
+  function whyDate(iso) {
+    if (!iso) return "not stated";
+    var p = iso.split("-");
+    return parseInt(p[2], 10) + " " + MON[parseInt(p[1], 10) - 1] + " " + p[0];
+  }
+  function whyRange(r) {
+    var a = r[0].split("-"), b = r[1].split("-");
+    return parseInt(a[1], 10) + " " + MON[parseInt(a[0], 10) - 1] + " to " + parseInt(b[1], 10) + " " + MON[parseInt(b[0], 10) - 1];
+  }
+  function whySeasonName(se) {
+    if (se.days === 365) return "All year";
+    return se.ranges.map(whyRange).join("; ");
+  }
+  function whyMoney(x) {
+    var n = Math.round(Math.abs(x));
+    return (x < 0 ? "minus $" : "$") + n.toLocaleString("en-AU");
+  }
+  function whyC(x) { return (Math.round(x * 100) / 100).toFixed(2); }
+  function whyWeighted(weights, prof) {
+    var s = 0;
+    for (var h = 0; h < 24; h++) s += weights[h] * prof[h];
+    return s;
+  }
+
+  function renderWhy() {
+    var body = $("why-body");
+    if (!body) return;
+    if (!R) { body.innerHTML = "<p>No published rates loaded.</p>"; return; }
+    var s = whySourceById(whyState.source);
+    if (!s) {
+      body.innerHTML = '<p class="why-none"><strong>No published rates loaded</strong> for ' + escapeHtml(C.names[whyState.region]) +
+        ". Rates are shown only where a public source has been found.</p>";
+      return;
+    }
+    var prof = region(whyState.region).profileYear.head;
+    var kwh = whyState.kwh;
+    var valid = isFinite(kwh) && kwh > 0;
+    var totalD = 0, totalT = 0, rows = "", cards = "";
+    s.seasons.forEach(function (se) {
+      var hiI = whyWeighted(se.peak_weights, prof), loI = whyWeighted(se.target_weights, prof);
+      var dollars = valid ? kwh * se.weekdays * se.saving_c_per_kwh / 100 : 0;
+      var tonnes = valid ? kwh * se.weekdays * (hiI - loI) / 1000 : 0;
+      totalD += dollars; totalT += tonnes;
+      var peakB = se.bands[0], lowB = se.bands[se.bands.length - 1];
+      var bandRows = se.bands.map(function (b) {
+        return "<tr><td>" + escapeHtml(b.label) + "</td><td>" + escapeHtml(b.windows_weekdays.join(" and ")) + '</td><td class="n">' + whyC(b.rate_inc_gst_c) + "</td></tr>";
+      }).join("");
+      var wk = (se.weekend_rates_inc_gst_c && se.weekend_rates_inc_gst_c.length) ? '<p class="why-small">Weekend rates (cents per kWh): ' + se.weekend_rates_inc_gst_c.map(whyC).join(" and ") + ".</p>" : "";
+      cards += '<div class="why-season"><h3>' + escapeHtml(whySeasonName(se)) + '</h3><table class="why-table"><thead><tr><th>Band</th><th>Weekday window</th><th class="n">c per kWh</th></tr></thead><tbody>' +
+        bandRows + "</tbody></table>" + wk + "</div>";
+      var move = se.saving_c_per_kwh > 0
+        ? escapeHtml(peakB.label) + " to " + escapeHtml(lowB.label)
+        : "No price difference";
+      rows += "<tr><td>" + escapeHtml(whySeasonName(se)) + '</td><td class="n">' + Math.round(se.weekdays) + "</td><td>" + move + '</td><td class="n">' +
+        whyC(se.saving_c_per_kwh) + '</td><td class="n">' + whyMoney(dollars) + '</td><td class="n">' + (valid ? (Math.round(tonnes * 100) / 100).toFixed(2) : "0.00") + "</td></tr>";
+    });
+    var lead = s.seasons[0];
+    s.seasons.forEach(function (se) { if (lead.saving_c_per_kwh === 0 && se.saving_c_per_kwh > 0) lead = se; });
+    var tAbs = Math.abs(totalT);
+    var carbonWord;
+    if (!valid || totalD === 0) carbonWord = "No shift is priced because the rate does not change between windows.";
+    else if (Math.abs(totalT) < 0.005) carbonWord = "Emissions are about the same in either window.";
+    else if (totalT > 0) carbonWord = "Moving the load also lowers emissions by about " + tAbs.toFixed(2) + " tonnes of carbon dioxide equivalent (t CO2e) a year.";
+    else carbonWord = "The cheaper window is dirtier: moving the load raises emissions by about " + tAbs.toFixed(2) + " t CO2e a year. The cheapest window is not always the cleanest.";
+    var gstLine = s.gst_published === "inclusive"
+      ? "All rates on this page include GST. This source publishes its rates including GST."
+      : "All rates on this page include GST. This retailer publishes its rates excluding GST, so each published rate has been multiplied by 1.10. The published supply charge is " + whyC(s.supply_published_c_day) + " c per day excluding GST.";
+    var refLine = s.reference_annual_price_aud ? " The regulator reference price for " + s.reference_annual_usage_kwh.toLocaleString("en-AU") + " kWh a year in this area is " + whyMoney(s.reference_annual_price_aud) + " including GST." : "";
+    var also = (s.also_named && s.also_named.length) ? '<p class="why-small">Same rates also published under: ' + escapeHtml(s.also_named.join("; ")) + (s.n_similar > s.also_named.length ? " and others" : "") + ".</p>" : "";
+    var notes = (s.notes || []).map(function (n) { return "<li>" + escapeHtml(n) + "</li>"; }).join("");
+    var demandNote = s.has_demand_charge ? "<li>This plan also has a capacity charge, which is not modelled here.</li>" : "";
+    var verdict = valid
+      ? (totalD > 0
+        ? "<p class=\"why-big\">Moving " + kwh.toLocaleString("en-AU") + " kWh from the " + escapeHtml(lead.peak_label.toLowerCase()) + " window to the " + escapeHtml(lead.target_label.toLowerCase()) + " window on each weekday makes the estimated bill about " + whyMoney(totalD) + " a year lower.</p><p>" + carbonWord + "</p>"
+        : "<p class=\"why-big\">This plan charges the same rate in every weekday window, so moving load does not change the estimated bill.</p><p>" + carbonWord + "</p>")
+      : "<p>Enter a number of kWh greater than 0.</p>";
+    body.innerHTML =
+      '<div class="why-grid"><div class="why-rates"><h3 class="why-h">Published rates (cents per kWh, including GST)</h3>' + cards +
+      '<p class="why-small">Daily supply charge: ' + whyC(s.supply_c_day_inc_gst) + " c per day including GST. Not affected by shifting load.</p></div>" +
+      '<div class="why-result"><h3 class="why-h">Worked example</h3>' + verdict +
+      '<div class="why-total"><div><span class="k">Estimated saving</span><span class="v">' + (valid ? whyMoney(totalD) : "$0") + ' a year</span></div>' +
+      '<div><span class="k">Estimated emissions change</span><span class="v">' + (valid ? (tAbs < 0.005 ? "" : totalT >= 0 ? "\u25BC " : "\u25B2 ") + tAbs.toFixed(2) : "0.00") + ' t CO2e a year</span></div></div>' +
+      '<table class="why-table"><thead><tr><th>Season</th><th class="n">Weekdays</th><th>Move</th><th class="n">Saving c per kWh</th><th class="n">Dollars</th><th class="n">t CO2e</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+      '<p class="why-label">' + escapeHtml(WHY_LABEL) + "</p></div></div>" +
+      '<div class="why-meta"><p><strong>' + escapeHtml(s.provider) + ".</strong> " + escapeHtml(s.plan_name) + ". " + escapeHtml(s.kind) + ". Network area: " + escapeHtml(s.network) + ". " + escapeHtml(s.customer) + ".</p>" +
+      "<p>" + escapeHtml(gstLine) + escapeHtml(refLine) + "</p>" + also +
+      "<p>Effective from " + whyDate(s.effective_from) + (s.effective_to ? " to " + whyDate(s.effective_to) : "") + ". Source last updated " + whyDate(s.last_updated) + ". Retrieved " + whyDate(s.retrieved) + '. <a href="' + escapeHtml(s.source_url) + '" target="_blank" rel="noopener">Source</a>.</p>' +
+      (notes || demandNote ? '<ul class="why-small">' + notes + demandNote + "</ul>" : "") + "</div>";
+  }
+
+  function whyInit() {
+    var rs = $("why-region");
+    if (!rs) return;
+    rs.innerHTML = C.regions.map(function (r) {
+      var n = whySources(r).length;
+      return '<option value="' + r + '">' + escapeHtml(C.names[r]) + (n ? "" : " (no published rates loaded)") + "</option>";
+    }).join("");
+    rs.value = whyState.region;
+    whyFillSources();
+    rs.addEventListener("change", function () { whyState.region = rs.value; whyState.source = null; whyFillSources(); renderWhy(); });
+    $("why-source").addEventListener("change", function () { whyState.source = this.value; renderWhy(); });
+    $("why-kwh").addEventListener("input", function () { whyState.kwh = parseFloat(this.value); renderWhy(); });
+    renderWhy();
+  }
+
+
+  /* ---------- Tabs, overview, timing and method ---------- */
+  var REG_COL = { NSW1: "#0B2545", QLD1: "#13A89E", VIC1: "#5C7AA6", SA1: "#D9604C", TAS1: "#7A5BA6", WEM: "#C98A1B" };
+  var SHORT = { NSW1: "New South Wales", QLD1: "Queensland", VIC1: "Victoria", SA1: "South Australia", TAS1: "Tasmania", WEM: "Western Australia" };
+  var TABS = ["overview", "comparison", "timing", "interval", "method"];
+  var TAB_LINE = {
+    overview: "All six regions",
+    timing: "All six regions",
+    interval: "Estimated charges and savings from published rates",
+    method: "Sources, dates and limits"
+  };
+  var rendered = {};
+  var activeTab = "overview";
+
+  function hourTicks() {
+    return { tickvals: [0, 6, 12, 18, 23], ticktext: ["12 am", "6 am", "12 pm", "6 pm", "11 pm"], range: [-0.5, 23.5] };
+  }
+  function sortedRegions(key) {
+    return C.regions.slice().sort(function (a, b) { return region(a)[key].intensity - region(b)[key].intensity; });
+  }
+  function signed(x, d) {
+    var v = Number(x);
+    if (!isFinite(v)) return "n/a";
+    var a = Math.abs(v).toFixed(d === undefined ? 1 : d);
+    if (Number(a) === 0) return "no change";
+    return (v < 0 ? "\u25BC " : "\u25B2 ") + a + "%";
+  }
+
+  function renderOvCards() {
+    var html = C.regions.map(function (id) {
+      var r = region(id), h = r.head, p = r.prior;
+      var chg = (h.intensity - p.intensity) / p.intensity * 100;
+      return '<div class="rcard" style="border-top-color:' + REG_COL[id] + '"><h3>' + escapeHtml(SHORT[id]) + "</h3>" +
+        '<div class="rc-big">' + num(h.intensity) + '<span class="rc-unit"> t CO2e/MWh</span></div>' +
+        '<div class="rc-row"><span>Change from 2025 to 2026</span><strong>' + signed(chg, 1) + "</strong></div>" +
+        '<div class="rc-row"><span>Renewable share, 2026</span><strong>' + (h.ren * 100).toFixed(0) + "%</strong></div>" +
+        '<div class="rc-row"><span>Cleanest hour</span><strong>' + hs(h.clean_h) + " (" + num(h.clean_i) + ")</strong></div>" +
+        '<div class="rc-row"><span>Dirtiest hour</span><strong>' + hs(h.dirty_h) + " (" + num(h.dirty_i) + ")</strong></div>" +
+        '<div class="rc-row"><span>Gap between them</span><strong>' + num(h.saving) + "</strong></div></div>";
+    }).join("");
+    $("ov-cards").innerHTML = html;
+  }
+
+  function renderOvBars() {
+    var order = sortedRegions("head");
+    var names = order.map(function (id) { return SHORT[id]; });
+    var traces = [
+      { type: "bar", orientation: "h", name: "2025", y: names, x: order.map(function (id) { return region(id).prior.intensity; }),
+        marker: { color: PRIOR_COL }, text: order.map(function (id) { return num(region(id).prior.intensity); }), textposition: "outside", cliponaxis: false,
+        hovertemplate: "%{y}, 2025: %{x:.2f} " + UNIT + "<extra></extra>" },
+      { type: "bar", orientation: "h", name: "2026", y: names, x: order.map(function (id) { return region(id).head.intensity; }),
+        marker: { color: NAVY }, text: order.map(function (id) { return num(region(id).head.intensity); }), textposition: "outside", cliponaxis: false,
+        hovertemplate: "%{y}, 2026: %{x:.2f} " + UNIT + "<extra></extra>" }
+    ];
+    var mx = 0;
+    order.forEach(function (id) { mx = Math.max(mx, region(id).prior.intensity, region(id).head.intensity); });
+    plot("ov-bars", traces, baseLayout(340, {
+      barmode: "group", margin: { l: 120, r: 40, t: 8, b: 40 },
+      xaxis: { title: UNIT, range: [0, mx * 1.18], showgrid: true, gridcolor: GRID },
+      yaxis: { autorange: "reversed", gridcolor: "white", nticks: 6 }
+    }));
+    $("ov-bars-leg").innerHTML = htmlLegend([{ label: "2025", colour: PRIOR_COL }, { label: "2026", colour: NAVY }]);
+    $("ov-bars-title").textContent = SHORT[order[0]] + " is the cleanest region and " + SHORT[order[order.length - 1]] + " is the most emissions intensive";
+  }
+
+  function renderOvProfiles() {
+    var host = $("ov-prof");
+    if (!host.dataset.built) {
+      host.innerHTML = C.regions.map(function (id) {
+        return '<div class="sm"><div class="sm-title" id="smt-' + id + '"></div><div id="sm-' + id + '"></div></div>';
+      }).join("");
+      host.dataset.built = "1";
+    }
+    var mx = 0;
+    C.regions.forEach(function (id) {
+      var p = region(id).profileYear;
+      p.head.concat(p.prior).forEach(function (v) { if (v != null && v > mx) mx = v; });
+    });
+    var ht = hourTicks();
+    var hours = [];
+    for (var i = 0; i < 24; i++) hours.push(i);
+    C.regions.forEach(function (id) {
+      var r = region(id), p = r.profileYear;
+      $("smt-" + id).innerHTML = "<strong>" + escapeHtml(SHORT[id]) + "</strong><span>Cleanest hour " + hs(r.head.clean_h) + ", dirtiest " + hs(r.head.dirty_h) + "</span>";
+      var data = [
+        { type: "scatter", mode: "lines", x: hours, y: p.prior, line: { color: PRIOR_COL, width: 1.6 }, hovertemplate: "2025, %{x}:00: %{y:.2f}<extra></extra>" },
+        { type: "scatter", mode: "lines", x: hours, y: p.head, line: { color: REG_COL[id], width: 2.6 }, hovertemplate: "2026, %{x}:00: %{y:.2f}<extra></extra>" },
+        mark(r.head.clean_h, p.head[r.head.clean_h], "Cleanest hour", hs(r.head.clean_h) + ": " + num(p.head[r.head.clean_h]), TEAL)
+      ];
+      plot("sm-" + id, data, baseLayout(190, {
+        margin: { l: 40, r: 8, t: 6, b: 30 },
+        xaxis: { tickvals: ht.tickvals, ticktext: ht.ticktext, range: ht.range, tickfont: { color: GREY, size: 10 } },
+        yaxis: { range: [0, mx * 1.08], nticks: 4 }
+      }));
+    });
+    $("ov-prof-leg").innerHTML = htmlLegend([{ label: "2026", colour: NAVY, kind: "dash" }, { label: "2025", colour: PRIOR_COL, kind: "dash" }]);
+  }
+
+  function regionLegend() {
+    return htmlLegend(C.regions.map(function (id) { return { label: SHORT[id], colour: REG_COL[id], kind: "dash" }; }));
+  }
+
+  function renderOvMonth() {
+    var labels = C.months.map(function (m) { return m.short; });
+    var traces = C.regions.map(function (id) {
+      return { type: "scatter", mode: "lines+markers", name: SHORT[id], x: labels,
+        y: C.months.map(function (m) { var row = region(id).monthly[m.key]; return row ? row.i : null; }),
+        line: { color: REG_COL[id], width: 2.2 }, marker: { size: 4, color: REG_COL[id] },
+        customdata: C.months.map(function (m) { return m.long; }),
+        hovertemplate: SHORT[id] + "<br>%{customdata}: %{y:.2f} " + UNIT + "<extra></extra>" };
+    });
+    var narrow = window.innerWidth < 720;
+    plot("ov-month", traces, baseLayout(narrow ? 340 : 400, {
+      margin: { l: 48, r: 10, t: 8, b: 64 },
+      yaxis: { title: UNIT, rangemode: "tozero" },
+      xaxis: { categoryorder: "array", categoryarray: labels, tickangle: narrow ? -90 : -45,
+        tickvals: labels, ticktext: narrow ? labels.map(function (l, i) { return i % 2 === 0 ? l : ""; }) : labels, tickfont: { color: GREY, size: 10 } },
+      shapes: [yearDivider(11.5)]
+    }));
+    $("ov-month-leg").innerHTML = regionLegend();
+  }
+
+  function head12Months() { return C.months.filter(function (m) { return m.yearKind === "head"; }); }
+
+  function renderOvMix() {
+    var order = sortedRegions("head");
+    var names = order.map(function (id) { return SHORT[id]; });
+    var hm = head12Months();
+    var traces = C.fuels.map(function (f, fi) {
+      var ys = order.map(function (id) {
+        var g = 0, w = 0;
+        hm.forEach(function (m) { var row = region(id).monthly[m.key]; if (row) { g += row.gen; w += row.gen * row.fuels[fi]; } });
+        return g ? w / g : 0;
+      });
+      return { type: "bar", orientation: "h", name: f.label, y: names, x: ys, marker: { color: f.colour },
+        hovertemplate: "%{y}<br>" + f.label + ": %{x:.1f}% of generation<extra></extra>" };
+    });
+    plot("ov-mix", traces, baseLayout(340, {
+      barmode: "stack", margin: { l: 120, r: 10, t: 8, b: 40 },
+      xaxis: { title: "% of generation, 2026", range: [0, 100], showgrid: true, gridcolor: GRID },
+      yaxis: { autorange: "reversed", gridcolor: "white", nticks: 6 }
+    }));
+    $("ov-mix-leg").innerHTML = htmlLegend(C.fuels.map(function (f) { return { label: f.label, colour: f.colour }; }));
+  }
+
+  function renderOverview() {
+    renderOvCards();
+    renderOvBars();
+    renderOvProfiles();
+    renderOvMonth();
+    renderOvMix();
+  }
+
+  /* Timing matters */
+  var SHAPES = [
+    { key: "flat", label: "Flat, 24 hours a day, 7 days a week", hours: function (h) { return true; } },
+    { key: "day", label: "Daytime, 8 am to 6 pm", hours: function (h) { return h >= 8 && h < 18; } },
+    { key: "night", label: "Night shift, 10 pm to 6 am", hours: function (h) { return h >= 22 || h < 6; } }
+  ];
+  function shapeIntensity(id, shape) {
+    var p = region(id).profileYear.head, s = 0, n = 0;
+    for (var h = 0; h < 24; h++) if (shape.hours(h) && p[h] != null) { s += p[h]; n++; }
+    return s / n;
+  }
+  function monthSpread(id, key) {
+    var p = region(id).profileMonth[key];
+    if (!p) return null;
+    var lo = Infinity, hi = -Infinity;
+    p.forEach(function (v) { if (v != null) { if (v < lo) lo = v; if (v > hi) hi = v; } });
+    return hi - lo;
+  }
+
+  function renderTiming() {
+    var hm = head12Months();
+    var labels = hm.map(function (m) { return m.cal; });
+    var best = { v: -1 }, meanBy = {};
+    var traces = C.regions.map(function (id) {
+      var ys = hm.map(function (m) { return monthSpread(id, m.key); });
+      var tot = 0, n = 0;
+      ys.forEach(function (v, i) { if (v != null) { tot += v; n++; if (v > best.v) best = { v: v, id: id, m: hm[i] }; } });
+      meanBy[id] = tot / n;
+      return { type: "scatter", mode: "lines+markers", name: SHORT[id], x: labels, y: ys, line: { color: REG_COL[id], width: 2.2 }, marker: { size: 5, color: REG_COL[id] },
+        customdata: hm.map(function (m) { return m.long; }),
+        hovertemplate: SHORT[id] + "<br>%{customdata}: gap of %{y:.2f} " + UNIT + "<extra></extra>" };
+    });
+    plot("tm-spread", traces, baseLayout(380, {
+      margin: { l: 48, r: 10, t: 8, b: 40 }, yaxis: { title: UNIT, rangemode: "tozero" },
+      xaxis: { categoryorder: "array", categoryarray: labels, title: "Month of 2026 (December 2025 to November 2026)" }
+    }));
+    $("tm-spread-leg").innerHTML = regionLegend();
+    var widest = C.regions.slice().sort(function (a, b) { return meanBy[b] - meanBy[a]; })[0];
+    $("tm-spread-title").textContent = SHORT[widest] + " has the widest average gap between the cleanest and dirtiest hour";
+    $("tm-lead").textContent = "Grid emissions intensity changes through the day and through the year. The largest monthly gap in 2026 was " + num(best.v) + " " + UNIT +
+      " in " + SHORT[best.id] + " in " + best.m.long + ". These charts use 2026 data for each region.";
+
+    var order = C.regions.slice().sort(function (a, b) { return region(b).aboveShare - region(a).aboveShare; });
+    var names = order.map(function (id) { return SHORT[id]; });
+    plot("tm-above", [
+      { type: "bar", orientation: "h", name: "Above the annual average", y: names, x: order.map(function (id) { return region(id).aboveShare; }), marker: { color: NAVY },
+        text: order.map(function (id) { return region(id).aboveShare.toFixed(0) + "%"; }), textposition: "inside", insidetextfont: { color: "white" },
+        hovertemplate: "%{y}: %{x:.1f}% of hours above the annual average<extra></extra>" },
+      { type: "bar", orientation: "h", name: "At or below the annual average", y: names, x: order.map(function (id) { return 100 - region(id).aboveShare; }), marker: { color: TEAL },
+        text: order.map(function (id) { return (100 - region(id).aboveShare).toFixed(0) + "%"; }), textposition: "inside", insidetextfont: { color: "white" },
+        hovertemplate: "%{y}: %{x:.1f}% of hours at or below the annual average<extra></extra>" }
+    ], baseLayout(320, {
+      barmode: "stack", margin: { l: 120, r: 10, t: 8, b: 40 },
+      xaxis: { title: "% of hours in 2026", range: [0, 100], showgrid: true, gridcolor: GRID },
+      yaxis: { autorange: "reversed", gridcolor: "white", nticks: 6 }
+    }));
+    $("tm-above-leg").innerHTML = htmlLegend([{ label: "Above the annual average", colour: NAVY }, { label: "At or below the annual average", colour: TEAL }]);
+
+    var hours = [];
+    for (var i = 0; i < 24; i++) hours.push(i);
+    var ht = hourTicks();
+    plot("tm-hour", C.regions.map(function (id) {
+      return { type: "scatter", mode: "lines", name: SHORT[id], x: hours, y: region(id).aboveByHour, line: { color: REG_COL[id], width: 2.2 },
+        hovertemplate: SHORT[id] + ", %{x}:00: %{y:.0f}% of days above<extra></extra>" };
+    }), baseLayout(340, {
+      margin: { l: 48, r: 10, t: 8, b: 40 },
+      yaxis: { title: "% of days", range: [0, 100], tickvals: [0, 25, 50, 75, 100] },
+      xaxis: { tickvals: ht.tickvals, ticktext: ht.ticktext, range: ht.range, title: "Hour of day (market time)" }
+    }));
+    $("tm-hour-leg").innerHTML = regionLegend();
+
+    var rows = C.regions.map(function (id) {
+      var annual = region(id).head.intensity;
+      var cells = SHAPES.map(function (sh) {
+        var v = shapeIntensity(id, sh);
+        return '<td class="n">' + num(v) + ' <span class="delta">' + signed((v - annual) / annual * 100, 1) + "</span></td>";
+      }).join("");
+      return "<tr><td>" + escapeHtml(SHORT[id]) + '</td><td class="n">' + num(annual) + "</td>" + cells + "</tr>";
+    }).join("");
+    $("tm-shapes").innerHTML = '<div class="tbl-wrap"><table class="why-table"><thead><tr><th>Region</th><th class="n">Annual average</th>' +
+      SHAPES.map(function (sh) { return '<th class="n">' + escapeHtml(sh.label) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+      '<p class="why-small">Example load shapes only. A \u25BC means the shape is cleaner than the annual average and a \u25B2 means it is dirtier. The annual average is weighted by generation, so a flat load can differ from it. A real site needs its own interval data to place its use in these hours.</p>';
+  }
+
+  /* Data and method */
+  function renderMethod() {
+    var host = $("mt-rates");
+    if (!host) return;
+    if (!R) { host.innerHTML = "<p>No published rates loaded.</p>"; return; }
+    var refs = R.sources.filter(whyIsReference);
+    var rows = refs.map(function (s) {
+      return "<tr><td>" + escapeHtml(SHORT[s.region]) + "</td><td>" + escapeHtml(s.provider) + "</td><td>" + escapeHtml(s.plan_name) + "</td><td>" +
+        whyDate(s.effective_from) + "</td><td>" + whyDate(s.last_updated) + "</td><td>" + whyDate(s.retrieved) + '</td><td>Including GST</td><td><a href="' + escapeHtml(s.source_url) + '" target="_blank" rel="noopener">Source</a></td></tr>';
+    }).join("");
+    var byProv = {};
+    R.sources.filter(function (s) { return !whyIsReference(s); }).forEach(function (s) { (byProv[s.provider] = byProv[s.provider] || { n: 0, r: {} }); byProv[s.provider].n++; byProv[s.provider].r[SHORT[s.region]] = 1; });
+    var prow = Object.keys(byProv).sort().map(function (p) {
+      return "<tr><td>" + escapeHtml(Object.keys(byProv[p].r).join(", ")) + "</td><td>" + escapeHtml(p) + "</td><td>" + byProv[p].n + " plan structures from the Consumer Data Right energy plan data</td><td>As listed for each plan</td><td>As listed for each plan</td><td>" +
+        whyDate(R.retrieved) + "</td><td>Published excluding GST, multiplied by 1.10 here</td><td>See rates_sources.csv</td></tr>";
+    }).join("");
+    host.innerHTML = '<div class="tbl-wrap"><table class="why-table"><thead><tr><th>Region</th><th>Provider</th><th>Plan</th><th>Effective from</th><th>Last updated</th><th>Retrieved</th><th>GST</th><th>Link</th></tr></thead><tbody>' + rows + prow + "</tbody></table></div>";
+    var g = R.gaps || {};
+    var ex = g.cdr_plans_excluded || {};
+    var exN = 0;
+    Object.keys(ex).forEach(function (k) { exN += ex[k]; });
+    var limits = [
+      "Time zone: the hours on this page are market time, which is Australian Eastern Standard Time with no daylight saving (Australian Western Standard Time for Western Australia). Retail rate windows follow the local clock, which is one hour ahead during daylight saving in New South Wales, Victoria, South Australia and Tasmania. The emissions part of each estimate does not adjust for that.",
+      "Public holidays are not modelled. Every weekday is treated as a working weekday, and weekdays are counted as days times 5 over 7.",
+      "Each region uses one reference network: Ausgrid for New South Wales, Energex for South East Queensland, CitiPower for Victoria and SA Power Networks for South Australia. Rates in other network areas differ.",
+      "Tasmania and Western Australia use one regulated tariff each, because no Consumer Data Right retailer plans are published for them.",
+      exN + " small business time of use plans were left out because their prices depend on a capacity (demand) charge or stepped usage blocks that need interval data to price. Controlled load plans are also not modelled.",
+      "Retailer plans are listed as published on the retrieval date and can change or be withdrawn. Plans with identical rates are shown once.",
+      "The worked example moves a fixed amount of use from the highest priced weekday window to the lowest priced weekday window. It is an estimate using published rates, not a quote. Actual savings depend on the contract and on interval data."
+    ];
+    $("mt-limits").innerHTML = limits.map(function (l) { return "<li>" + escapeHtml(l) + "</li>"; }).join("");
+  }
+
+  function showTab(tab, noScroll) {
+    if (TABS.indexOf(tab) < 0) tab = "overview";
+    activeTab = tab;
+    TABS.forEach(function (t) {
+      var el = $("tab-" + t);
+      if (el) el.hidden = (t !== tab);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#sidenav a"), function (a) {
+      var on = a.getAttribute("data-tab") === tab;
+      a.classList.toggle("is-on", on);
+      if (on) {
+        a.setAttribute("aria-current", "page");
+        var nv = $("sidenav");
+        if (nv.scrollWidth > nv.clientWidth) nv.scrollLeft = Math.max(0, a.offsetLeft - 16);
+      } else a.removeAttribute("aria-current");
+    });
+    $("regions-line").textContent = tab === "comparison" ? region(state.a).name + " and " + region(state.b).name : TAB_LINE[tab] || "All six regions";
+    renderActive();
+    if (!noScroll) window.scrollTo(0, 0);
+  }
+
+  function renderActive() {
+    if (activeTab === "overview") renderOverview();
+    else if (activeTab === "comparison") renderCharts();
+    else if (activeTab === "timing") renderTiming();
+    else if (activeTab === "method") renderMethod();
+    Array.prototype.forEach.call(document.querySelectorAll("#tab-" + activeTab + " .js-plotly-plot"), function (el) { Plotly.Plots.resize(el); });
+  }
+
+  function tabFromHash() {
+    var h = (window.location.hash || "").replace("#", "");
+    return TABS.indexOf(h) >= 0 ? h : "overview";
+  }
+
   function renderAll() {
     syncControlUI();
     renderKpis();
@@ -984,8 +1441,7 @@
   }
 
   function onResize() {
-    renderCharts();
-    document.querySelectorAll(".js-plotly-plot").forEach(function (el) { Plotly.Plots.resize(el); });
+    renderActive();
   }
 
   document.querySelectorAll("details.analyst").forEach(function (box) {
@@ -998,5 +1454,8 @@
   fillSelects();
   bindControls();
   renderAll();
+  whyInit();
+  window.addEventListener("hashchange", function () { showTab(tabFromHash()); });
+  showTab(tabFromHash(), true);
   window.addEventListener("resize", onResize);
 })();

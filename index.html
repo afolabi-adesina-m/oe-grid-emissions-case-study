@@ -6,10 +6,70 @@
 <header class="masthead">
   <div class="overline">Prepared for CarbonSuite by the Centre for Applied AI (CAAI), Sheridan College | December 2026</div>
   <h1>When is Australian grid electricity cleanest?</h1>
-  <div class="regions-line" id="regions-line">New South Wales and Queensland</div>
-  <p class="lede">Hourly electricity generation and emissions for 2026, compared with 2025. Choose two regions and a month to explore the data.</p>
+  <div class="regions-line" id="regions-line">All six regions</div>
+  <p class="lede">Hourly electricity generation and emissions for 2026, compared with 2025. Use the menu to see all six regions, compare two regions, and test what timing and electricity rates mean for a business.</p>
 </header>
+<div class="layout">
+<nav class="sidenav" id="sidenav" aria-label="Sections">
+  <a href="#overview" data-tab="overview">Overview</a>
+  <a href="#comparison" data-tab="comparison">Comparison</a>
+  <a href="#timing" data-tab="timing">Timing matters</a>
+  <a href="#interval" data-tab="interval">Why interval data</a>
+  <a href="#method" data-tab="method">Data and method</a>
+</nav>
 <main class="page">
+<div class="tabpanel" id="tab-overview" data-tab="overview" role="region" aria-label="Overview">
+<section class="block">
+  <h2 class="block-title">All six regions at a glance</h2>
+  <p class="sub">2026 is 1 December 2025 to 30 November 2026, compared with 2025. Intensity is in t CO2e per MWh. Lower is cleaner.</p>
+  <div class="region-cards" id="ov-cards"></div>
+</section>
+<section class="exhibit" id="ov-bars-block">
+  <div class="ex-head"><span class="ex-num">Exhibit 1</span>
+    <div class="ex-title"><h2 id="ov-bars-title">Regions ranked by emissions intensity</h2>
+      <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ov-bars"><span class="info" aria-hidden="true">i</span>
+      <span class="tip" id="tip-ov-bars" role="tooltip">Each bar is total emissions divided by total generation for the year. Intensity is for generation inside each region only, so imports between regions are excluded.</span></span>
+    </div>
+    <p class="sub">Annual average intensity, t CO2e per MWh, 2025 and 2026.</p>
+  </div>
+  <div class="legend" id="ov-bars-leg" aria-hidden="true"></div>
+  <div id="ov-bars" class="single"></div>
+</section>
+<section class="exhibit" id="ov-prof-block">
+  <div class="ex-head"><span class="ex-num">Exhibit 2</span>
+    <div class="ex-title"><h2>The average day in each region</h2>
+      <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ov-prof"><span class="info" aria-hidden="true">i</span>
+      <span class="tip" id="tip-ov-prof" role="tooltip">Each point is the average intensity for that clock hour across the year. All six charts use the same vertical scale. The teal circle marks the cleanest hour in 2026. Times are market time, which has no daylight saving.</span></span>
+    </div>
+    <p class="sub">Average intensity by hour of day, t CO2e per MWh.</p>
+  </div>
+  <div class="legend" id="ov-prof-leg" aria-hidden="true"></div>
+  <div class="small-multiples" id="ov-prof"></div>
+</section>
+<section class="exhibit" id="ov-month-block">
+  <div class="ex-head"><span class="ex-num">Exhibit 3</span>
+    <div class="ex-title"><h2>Monthly intensity by region</h2>
+      <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ov-month"><span class="info" aria-hidden="true">i</span>
+      <span class="tip" id="tip-ov-month" role="tooltip">Each point is the total emissions in the month divided by the total generation in the month. The dotted line marks the start of 2026, which is 1 December 2025.</span></span>
+    </div>
+    <p class="sub">December 2024 to November 2026, t CO2e per MWh. December 2024 starts on 3 December.</p>
+  </div>
+  <div class="legend" id="ov-month-leg" aria-hidden="true"></div>
+  <div id="ov-month" class="single"></div>
+</section>
+<section class="exhibit" id="ov-mix-block">
+  <div class="ex-head"><span class="ex-num">Exhibit 4</span>
+    <div class="ex-title"><h2>Fuel mix in each region</h2>
+      <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ov-mix"><span class="info" aria-hidden="true">i</span>
+      <span class="tip" id="tip-ov-mix" role="tooltip">Each bar adds up to 100% of generation in 2026. Shares are weighted by the generation in each month. Battery discharging is included in generation.</span></span>
+    </div>
+    <p class="sub">Share of generation in 2026.</p>
+  </div>
+  <div class="legend" id="ov-mix-leg" aria-hidden="true"></div>
+  <div id="ov-mix" class="single"></div>
+</section>
+</div>
+<div class="tabpanel" id="tab-comparison" data-tab="comparison" role="region" aria-label="Comparison" hidden>
 <section class="controls" aria-label="Region and month controls">
   <div class="ctrl-regions">
     <label class="ctrl-field"><span class="ctrl-label">Region A</span>
@@ -50,10 +110,6 @@
     </div><p id="business-text"></p></div>
 </section>
 
-<section class="block next-step"><div class="badge">Placeholder</div>
-<h2 class="block-title">Next step: electricity charges by hour</h2>
-<p>This page covers emissions only. The next step is to pair the hourly emissions intensity with the time of use electricity charges of each retailer, once real tariff data is available. No prices are shown here.</p>
-</section>
 
 <section class="block">
   <div class="ex-title"><h2 class="block-title">Year on year comparison</h2>
@@ -135,7 +191,104 @@
   <div class="legend scale" id="leg-heat" aria-hidden="true"></div>
   <div class="pair" id="pair-heat"></div>
 </details>
+</div>
+<div class="tabpanel" id="tab-timing" data-tab="timing" role="region" aria-label="Timing matters" hidden>
+<section class="block">
+  <h2 class="block-title">When electricity is used changes its footprint</h2>
+  <p class="sub" id="tm-lead">Grid emissions intensity changes through the day and through the year. These charts show how much it moves in each region, using 2026 data.</p>
+</section>
+<section class="exhibit" id="tm-spread-block">
+  <div class="ex-head"><span class="ex-num">Exhibit 1</span>
+    <div class="ex-title"><h2 id="tm-spread-title">Gap between the cleanest and dirtiest hour</h2>
+      <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-tm-spread"><span class="info" aria-hidden="true">i</span>
+      <span class="tip" id="tip-tm-spread" role="tooltip">For each month, the dirtiest hour of the average day minus the cleanest hour of the average day. A larger gap means more to gain from choosing when to use electricity.</span></span>
+    </div>
+    <p class="sub">Dirtiest minus cleanest hour of the average day, by month in 2026, t CO2e per MWh.</p>
+  </div>
+  <div class="legend" id="tm-spread-leg" aria-hidden="true"></div>
+  <div id="tm-spread" class="single"></div>
+</section>
+<section class="exhibit" id="tm-above-block">
+  <div class="ex-head"><span class="ex-num">Exhibit 2</span>
+    <div class="ex-title"><h2>Hours above and below the annual average</h2>
+      <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-tm-above"><span class="info" aria-hidden="true">i</span>
+      <span class="tip" id="tip-tm-above" role="tooltip">Each hour of 2026 is compared with the annual average intensity of its own region. The bars show the share of hours above and below that average.</span></span>
+    </div>
+    <p class="sub">Share of hours in 2026 above and below the annual average intensity of each region.</p>
+  </div>
+  <div class="legend" id="tm-above-leg" aria-hidden="true"></div>
+  <div id="tm-above" class="single"></div>
+  <p class="sub" style="margin-top:14px">Share of days in 2026 in which each hour of the day was above the annual average.</p>
+  <div class="legend" id="tm-hour-leg" aria-hidden="true"></div>
+  <div id="tm-hour" class="single"></div>
+</section>
+<section class="block" id="tm-shapes-block">
+  <div class="ex-title"><h2 class="block-title">Illustrative load shapes</h2>
+    <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-tm-shapes"><span class="info" aria-hidden="true">i</span>
+    <span class="tip" id="tip-tm-shapes" role="tooltip">Each shape uses the same amount of electricity in every hour inside its window and none outside it, on every day of the year. The footprint is the average of the hourly intensity across those hours in 2026. These are examples, not customer data.</span></span>
+  </div>
+  <p class="sub">Clearly labelled examples, not customer data. Footprint in t CO2e per MWh, with the difference from the annual average intensity of the region.</p>
+  <div id="tm-shapes"></div>
+</section>
+</div>
+<div class="tabpanel" id="tab-interval" data-tab="interval" role="region" aria-label="Why interval data" hidden>
+<section class="block unlock">
+  <h2 class="block-title">What interval data unlocks</h2>
+  <p class="sub">Interval data records how much electricity a site uses in each half hour. A bill alone shows only a monthly total.</p>
+  <ul class="unlock-list">
+    <li><strong>See the real shape of use.</strong> Interval data shows how much use falls in the peak, shoulder and off peak windows, instead of assuming it.</li>
+    <li><strong>Price a change before making it.</strong> The example below prices moving use from the peak window to the off peak window on a published rate.</li>
+    <li><strong>Count emissions by the hour.</strong> Matching half hourly use to hourly grid intensity gives a more accurate estimate of emissions from purchased electricity (scope 2) than an annual average.</li>
+    <li><strong>Check that a change worked.</strong> Interval data from before and after a change shows whether use actually moved.</li>
+  </ul>
+</section>
+<section class="block why" id="why-interval">
+  <div class="ex-title"><h2 class="block-title">Estimated charges and likely savings</h2>
+    <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-why"><span class="info" aria-hidden="true">i</span>
+    <span class="tip" id="tip-why" role="tooltip">Interval data shows how much electricity a site uses in each half hour. Time of use rates charge different prices in different windows, so only interval data shows how much of the use at a site falls in the expensive window. The estimate takes the weekday window with the highest rate and the weekday window with the lowest rate in each season, and prices the kWh you choose to move between them. Public holidays are ignored. Emissions use the 2026 average intensity of the hours in each window from this page.</span></span>
+  </div>
+  <p class="sub">Estimated electricity charges for a small business on a time of use rate, from published rates.</p>
+  <p class="why-label">Estimate using published rates, not a quote; actual savings depend on the customer's contract and interval data</p>
+  <div class="why-controls">
+    <label class="ctrl-field"><span class="ctrl-label">Region</span><select id="why-region"></select></label>
+    <label class="ctrl-field"><span class="ctrl-label">Rate source</span><select id="why-source"></select></label>
+    <label class="ctrl-field"><span class="ctrl-label">Flexible use moved each weekday (kWh)</span><input type="number" id="why-kwh" min="1" max="5000" step="1" value="20"></label>
+  </div>
+  <div id="why-body" aria-live="polite"></div>
+</section>
+</div>
+<div class="tabpanel" id="tab-method" data-tab="method" role="region" aria-label="Data and method" hidden>
+<section class="block">
+  <h2 class="block-title">Emissions data</h2>
+  <ul class="method-list">
+    <li>Source: <a href="https://openelectricity.org.au" target="_blank" rel="noopener">Open Electricity</a> (openelectricity.org.au), API version 4, retrieved December 2026.</li>
+    <li>Licence: Creative Commons Attribution NonCommercial 4.0 (CC BY-NC 4.0). The data is used here for an academic case study.</li>
+    <li>2026 is 1 December 2025 to 30 November 2026 (365 days). 2025 is 3 December 2024 to 30 November 2025 (363 days), because the data source allows access to only the last 730 days.</li>
+    <li>Intensity is emissions from generation inside each region divided by generation in that region. It excludes imports between regions and is not the official National Greenhouse Accounts factor. Generation includes battery discharging and excludes battery charging and pumped hydro load.</li>
+    <li>Emissions are in tonnes of carbon dioxide equivalent (t CO2e). Intensity in t CO2e per megawatt hour (MWh) is the same number as kilograms per kilowatt hour (kg CO2e per kWh).</li>
+  </ul>
+</section>
+<section class="block">
+  <h2 class="block-title">Electricity rate sources</h2>
+  <p class="sub">Rates are for small business time of use plans. Retrieved on the date shown. All rates on the site include GST.</p>
+  <div id="mt-rates"></div>
+</section>
+<section class="block">
+  <h2 class="block-title">Limits to keep in mind</h2>
+  <ul class="method-list" id="mt-limits"></ul>
+</section>
+<section class="block">
+  <h2 class="block-title">Downloads</h2>
+  <ul class="method-list">
+    <li><a href="assets/daily_regions.csv">daily_regions.csv</a>: daily emissions and generation for all six regions, 2025 and 2026.</li>
+    <li><a href="assets/rates_sources.csv">rates_sources.csv</a>: every rate used, with source link, effective date and retrieved date.</li>
+    <li><a href="assets/rates.json">rates.json</a>: the same rates in machine readable form.</li>
+  </ul>
+</section>
+</div>
 </main>
+</div>
+
 <footer class="footer">
 <p>Source: Open Electricity (openelectricity.org.au), API version 4, retrieved December 2026. Licensed under Creative Commons Attribution NonCommercial 4.0 (CC BY-NC 4.0) and used here for an academic case study. Prepared for CarbonSuite by the Centre for Applied AI (CAAI), Sheridan College.</p>
 <p>Notes: emissions intensity is shown in tonnes of carbon dioxide equivalent (t CO2e) per megawatt hour (MWh), the same number as kilograms per kilowatt hour (kg CO2e per kWh). Lower is cleaner. Intensity is emissions from generation inside each region divided by generation in that region, so it excludes imports between regions and is not the official National Greenhouse Accounts factor. Generation includes battery discharging and excludes battery charging and pumped hydro load. Times are local market time: Australian Eastern Standard Time, with no daylight saving, for New South Wales, Queensland, Victoria, South Australia and Tasmania, and Australian Western Standard Time for Western Australia. 2025 is 3 December 2024 to 30 November 2025, and starts on 3 December 2024, not 1 December 2024, because the data source allows access to only the last 730 days. 2026 is 1 December 2025 to 30 November 2026. This page holds all of its data and makes no calls to any service.</p>
@@ -143,5 +296,6 @@
 <noscript><p class="footer">This page needs JavaScript to draw the charts.</p></noscript>
 <script src="assets/plotly.min.js"></script>
 <script src="assets/data.js"></script>
+<script src="assets/rates.js"></script>
 <script src="assets/page.js"></script>
 </body></html>
