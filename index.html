@@ -16,9 +16,14 @@
   <a href="#timing" data-tab="timing">Timing matters</a>
   <a href="#interval" data-tab="interval">Why interval data</a>
   <a href="#method" data-tab="method">Data and method</a>
+  <button type="button" class="print-btn" id="print-btn">Print or save as PDF</button>
 </nav>
 <main class="page">
 <div class="tabpanel" id="tab-overview" data-tab="overview" role="region" aria-label="Overview">
+<section class="block summary" id="ov-summary">
+  <h2 class="block-title">Summary</h2>
+  <ol class="summary-list" id="ov-summary-list"></ol>
+</section>
 <section class="block">
   <h2 class="block-title">All six regions at a glance</h2>
   <p class="sub">2026 is 1 December 2025 to 30 November 2026, compared with 2025. Intensity is in tonnes of carbon dioxide equivalent per megawatt hour (t CO2e per MWh). Lower is cleaner. Hours are market time: Australian Eastern Standard Time, or Australian Western Standard Time for Western Australia, with no daylight saving. During daylight saving, clocks in New South Wales, Victoria and Tasmania read one hour later and South Australian clocks read 30 minutes later.</p>
@@ -104,6 +109,11 @@
     <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-business"><span class="info" aria-hidden="true">i</span>
     <span class="tip" id="tip-business" role="tooltip">Flexible use includes pre-cooling, water heating, electric vehicle charging and batch processes. Scope 2 emissions are emissions from purchased electricity. Because the cleanest hours are consistent from month to month, a fixed daily schedule captures most of the benefit. The average intensity of some grids fell over the year and others rose, so the value of shifting should be reviewed each year and for each region.</span></span>
     </div><p id="business-text"></p></div>
+</section>
+
+<section class="block next-steps" id="next-steps-block">
+  <h2 class="block-title">What to do next</h2>
+  <ol class="steps" id="next-steps"></ol>
 </section>
 
 

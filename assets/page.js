@@ -1333,7 +1333,78 @@
     $("ov-mix-leg").innerHTML = htmlLegend(C.fuels.map(function (f) { return { label: f.label, colour: f.colour }; }));
   }
 
+  var WORDS = ["no", "one", "two", "three", "four", "five", "six"];
+  function listNames(ids) {
+    var n = ids.map(function (id) { return SHORT[id]; });
+    return n.length < 2 ? n.join("") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
+  }
+  // Three headline points, worked out from the data on the page.
+  function renderSummary() {
+    var host = $("ov-summary-list");
+    if (!host) return;
+    var ids = C.regions, total = ids.length;
+    var midday = function (h) { return h >= 10 && h <= 14; };
+    var night = function (h) { return h >= 17 || h <= 6; };
+    var midNow = ids.filter(function (id) { return midday(region(id).head.clean_h); });
+    var midBoth = midNow.filter(function (id) { return midday(region(id).prior.clean_h); });
+    var nightNow = ids.filter(function (id) { return night(region(id).head.dirty_h); });
+    var p1 = (midNow.length === total ? "In all " + WORDS[total] + " regions" : "In " + WORDS[midNow.length] + " of the " + WORDS[total] + " regions") +
+      ", the cleanest hour of the average 2026 day falls between 10 am and 3 pm market time, when solar output is usually highest" +
+      (nightNow.length === total ? ", and the dirtiest hour falls overnight or in the evening. " : ". ") +
+      (midBoth.length === midNow.length ? "In 2025 the cleanest hour fell in the same window in each of them."
+        : "In 2025 the cleanest hour fell in the same window in " + WORDS[midBoth.length] + " of them; the exception was " +
+          listNames(midNow.filter(function (id) { return midBoth.indexOf(id) < 0; })) + ".");
+    var bySave = ids.slice().sort(function (a, b) { return region(b).head.saving - region(a).head.saving; });
+    var top = bySave[0], low = bySave[bySave.length - 1];
+    var p2 = "Moving 1 MWh of use from the dirtiest hour to the cleanest hour avoids up to " + num(region(top).head.saving) + " t CO2e, in " + SHORT[top] +
+      ". The gain is smallest in " + SHORT[low] + " (" + num(region(low).head.saving) + " t CO2e), where renewables supply " + pct(region(low).head.ren) + " of generation.";
+    var fell = [], rose = [];
+    ids.forEach(function (id) {
+      var c = intensityChange(region(id).prior.intensity, region(id).head.intensity);
+      if (!c.same) (c.down ? fell : rose).push(id);
+    });
+    var p3 = "Average intensity fell from 2025 to 2026 in " + WORDS[fell.length] + " of the " + WORDS[total] + " regions" +
+      (rose.length ? " and rose in " + listNames(rose) : "") + ", so the value of shifting use should be checked each year for each region.";
+    host.innerHTML = [p1, p2, p3].map(function (t) { return "<li>" + escapeHtml(t) + "</li>"; }).join("");
+  }
+
+  // Practical steps for the two regions chosen on the Comparison tab.
+  function renderNextSteps() {
+    var host = $("next-steps");
+    if (!host) return;
+    var A = region(state.a), B = region(state.b);
+    var when = function (id, r) { return hs(r.head.clean_h) + " market time in " + r.name + " (" + clockShort(id, r.head.clean_h) + ")"; };
+    var steps = [
+      escapeHtml("List the flexible loads at each site, such as pre-cooling, water heating, electric vehicle charging and batch processes."),
+      escapeHtml("Schedule them around the cleanest hour of the day: " + when(state.a, A) + " and " + when(state.b, B) + ". Because the cleanest hours are consistent from month to month, a fixed daily schedule captures most of the benefit."),
+      escapeHtml("Check the effect on the bill using the customer's own time of use rate. ") + '<a href="#interval">Why interval data</a>' +
+        escapeHtml(" compares published rate windows, and the cheapest window is not always the cleanest."),
+      escapeHtml("Use interval data from before and after the change to confirm that use actually moved, and to count the change in Scope 2 emissions hour by hour."),
+      escapeHtml("Review the schedule each year, because the average intensity of some grids fell over the year and others rose.")
+    ];
+    host.innerHTML = steps.map(function (t) { return "<li>" + t + "</li>"; }).join("");
+  }
+
+  // Print or save as PDF: lay the active tab out at the width of a sideways A4 page, redraw the charts, then print.
+  function resizeVisible() {
+    var plots = document.querySelectorAll("#tab-" + activeTab + " .js-plotly-plot");
+    return Promise.all(Array.prototype.map.call(plots, function (el) { return Plotly.Plots.resize(el); }));
+  }
+  function setPrinting(on) {
+    document.documentElement.classList.toggle("printing", on);
+    return resizeVisible();
+  }
+  function bindPrint() {
+    var btn = $("print-btn");
+    if (btn) btn.addEventListener("click", function () {
+      setPrinting(true).then(function () { window.print(); });
+    });
+    window.addEventListener("beforeprint", function () { if (!document.documentElement.classList.contains("printing")) setPrinting(true); });
+    window.addEventListener("afterprint", function () { setPrinting(false); });
+  }
+
   function renderOverview() {
+    renderSummary();
     renderOvCards();
     renderOvBars();
     renderOvProfiles();
@@ -1496,6 +1567,7 @@
     syncControlUI();
     renderKpis();
     renderFindings();
+    renderNextSteps();
     renderTable();
     renderLegends();
     renderSubtitles();
@@ -1518,6 +1590,7 @@
   bindControls();
   renderAll();
   whyInit();
+  bindPrint();
   window.addEventListener("hashchange", function () { showTab(tabFromHash()); });
   showTab(tabFromHash(), true);
   window.addEventListener("resize", onResize);

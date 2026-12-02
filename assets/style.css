@@ -206,3 +206,39 @@ body{margin:0;background:var(--light);color:var(--navy);font-family:Arial,Helvet
 .why-grid{grid-template-columns:minmax(0,0.85fr) minmax(0,1.4fr)}
 .why-result .why-table th.n,.why-result .why-table td.n{white-space:nowrap}
 @media (max-width:900px){.why-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Summary on the Overview and next steps on the Comparison tab */
+.summary{border-left:4px solid var(--teal)}
+.summary-list,.steps{margin:8px 0 0;padding-left:22px}
+.summary-list li{margin:8px 0;font-size:15px;line-height:1.5}
+.steps li{margin:7px 0;line-height:1.5}
+.steps a{color:var(--navy);font-weight:bold}
+.next-steps{border-left:4px solid var(--navy)}
+
+/* Print or save as PDF button, at the foot of the side menu */
+.print-btn{margin-top:10px;padding:10px 14px;border:1px solid var(--teal);border-radius:4px;background:#fff;color:var(--navy);font:bold 13px Arial,Helvetica,sans-serif;cursor:pointer;text-align:left}
+.print-btn:hover{background:#E8F4F3}
+.print-btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+@media (max-width:900px){.print-btn{flex:0 0 auto;margin:6px 10px;white-space:nowrap}}
+
+/* Print layout: one tab, A4 landscape, no menu or tooltips */
+@page{size:A4 landscape;margin:12mm}
+html.printing .sidenav{display:none}
+html.printing .layout{display:block;width:1000px;max-width:1000px}
+html.printing .layout .page{padding:0}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff}
+  .sidenav,.print-btn,.info,.tip,noscript{display:none!important}
+  .layout{display:block;width:1000px;max-width:1000px;margin:0}
+  .layout .page{padding:0}
+  .masthead{padding:14px 20px 12px}
+  .masthead h1{font-size:24px}
+  .pair,.two-col{grid-template-columns:1fr 1fr}
+  .kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .region-cards,.small-multiples{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .block,.exhibit,.rcard,.kpi,.why-season{break-inside:avoid}
+  details.analyst:not([open]){display:none}
+  .footer{padding:8px 0 0;max-width:1000px;margin:0}
+  a{color:inherit;text-decoration:none}
+}
