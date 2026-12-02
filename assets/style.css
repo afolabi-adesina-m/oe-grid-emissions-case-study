@@ -50,7 +50,7 @@ body{margin:0;background:var(--light);color:var(--navy);font-family:Arial,Helvet
 .leg-dash{width:18px;height:0;border-top:3px dotted #9AA8B8;background:transparent}
 .scale{gap:10px}
 .scale-bar{width:120px;height:8px;border-radius:4px;background:linear-gradient(to right,#E6F6F4,var(--teal),var(--navy))}
-.scale-unit{color:#9AA8B8}
+.scale-unit{color:var(--grey)}
 .tablewrap{overflow-x:auto}
 .yoy{width:100%;border-collapse:collapse;font-size:14px}
 .yoy th,.yoy td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right}
@@ -68,12 +68,12 @@ body{margin:0;background:var(--light);color:var(--navy);font-family:Arial,Helvet
 .implications p{margin:6px 0 0}
 .footer{max-width:1480px;margin:0 auto;padding:6px 40px 40px;font-size:12px;color:var(--grey)}
 .download{margin:14px 0 0;font-size:14px}
-.download a{color:var(--teal);font-weight:bold}
+.download a{color:var(--better);font-weight:bold}
 .next-step{border:2px dashed var(--teal);background:#F3FBFB}
 .badge{display:inline-block;background:var(--navy);color:#fff;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:3px;font-weight:bold}
 .analyst{background:#fff;border:1px solid var(--rule);border-radius:4px;padding:0 22px 16px;margin-bottom:18px;position:relative}
 .analyst>summary{cursor:pointer;padding:14px 0;font-weight:bold;font-size:16px}
-.analyst>summary:hover{color:var(--teal)}
+.analyst>summary:hover{color:var(--better)}
 .analyst[open]>summary{border-bottom:1px solid var(--rule);margin-bottom:12px}
 .yoy-narrow{display:none}
 @media (max-width:1100px){
@@ -242,3 +242,14 @@ html.printing .layout .page{padding:0}
   .footer{padding:8px 0 0;max-width:1000px;margin:0}
   a{color:inherit;text-decoration:none}
 }
+
+/* Your own interval data */
+.upload{border-left:4px solid var(--teal)}
+.privacy{margin:0 0 12px;padding:8px 12px;background:#E8F4F3;border-radius:4px;font-size:13px}
+.up-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 16px;margin-bottom:8px;align-items:end}
+.up-controls input[type=file]{font:13px Arial,Helvetica,sans-serif;max-width:100%}
+.up-controls input[type=number]{width:100%}
+.up-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.up-result{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}
+.why-small a{color:var(--better);font-weight:bold}
+@media (max-width:900px){.up-tiles{grid-template-columns:1fr 1fr}}

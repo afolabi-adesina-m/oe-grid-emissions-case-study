@@ -255,6 +255,23 @@
   </div>
   <div id="why-body" aria-live="polite"></div>
 </section>
+<section class="block upload" id="upload-block">
+  <div class="ex-title"><h2 class="block-title">Try it with your own interval data</h2>
+    <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-upload"><span class="info" aria-hidden="true">i</span>
+    <span class="tip" id="tip-upload" role="tooltip">Accepted files: NEM12 meter data files from a distributor or retailer, which use market time, and simple CSV files with a date and time column and a usage column, or one row per day with 24, 48, 96 or 288 interval values. Only consumption channels are used; solar export channels are ignored. Each interval is matched to the grid intensity of the same hour on the same day where this page has data (3 December 2024 to 30 November 2026), and otherwise to the 2026 average for that hour and month.</span></span>
+  </div>
+  <p class="sub">Load a meter data file to see how the use at a site lines up with grid emissions and rate windows. Results use the region and rate source chosen above.</p>
+  <p class="privacy">The file is read inside your browser. It is not uploaded or sent anywhere, and it is cleared when you reload or close the page.</p>
+  <div class="up-controls">
+    <label class="ctrl-field"><span class="ctrl-label">Interval data file (NEM12 or CSV)</span><input type="file" id="up-file" accept=".csv,.txt,.nem12,.dat"></label>
+    <label class="ctrl-field"><span class="ctrl-label">Times in a simple CSV file are</span><select id="up-time"><option value="market">Market time (as in NEM12 files)</option><option value="local">Local clock time</option></select></label>
+    <label class="ctrl-field"><span class="ctrl-label">Each time in a simple CSV file marks the</span><select id="up-edge"><option value="start">Start of the interval</option><option value="end">End of the interval</option></select></label>
+    <label class="ctrl-field"><span class="ctrl-label">Units in a simple CSV file</span><select id="up-unit"><option value="kwh">kWh</option><option value="wh">Wh</option></select></label>
+    <label class="ctrl-field"><span class="ctrl-label">Share of weekday peak window use that could move (%)</span><input type="number" id="up-share" min="0" max="100" step="5" value="20"></label>
+  </div>
+  <p class="why-small">No file to hand? <a href="assets/sample_interval_data.csv" download>Download an example file</a> (made-up half hourly data for an example office, not a real customer), then load it here.</p>
+  <div id="up-body" aria-live="polite"></div>
+</section>
 </div>
 <div class="tabpanel" id="tab-method" data-tab="method" role="region" aria-label="Data and method" hidden>
 <section class="block">

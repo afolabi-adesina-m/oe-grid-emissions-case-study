@@ -458,6 +458,15 @@
     var el = $(id);
     if (!el) return;
     Plotly.react(el, data, layout, { displayModeBar: false, responsive: true });
+    // text alternative for screen readers: the heading and subtitle of the chart
+    var box = el.closest(".exhibit, .block, details");
+    if (box) {
+      var h = box.querySelector("h2"), sub = box.querySelector(".sub");
+      var col = el.closest(".col"), rh = col ? col.querySelector(".region") : null;
+      var label = [h ? h.textContent : "", rh ? rh.textContent : "", sub ? sub.textContent : ""].filter(Boolean).join(". ");
+      el.setAttribute("role", "img");
+      el.setAttribute("aria-label", "Chart: " + label);
+    }
   }
 
   function yMax(vals, pad) {
@@ -1173,6 +1182,292 @@
       (notes || demandNote ? '<ul class="why-small">' + notes + demandNote + "</ul>" : "") + "</div>";
   }
 
+  /* ---------- Your own interval data (read in the browser only, never sent anywhere) ---------- */
+  var UP = { text: null, name: "" };
+
+  // Daylight saving in New South Wales, Victoria, South Australia and Tasmania: first Sunday in October to first
+  // Sunday in April. Worked out by date; the change over hour itself is not modelled.
+  function firstSunday(y, m) {
+    var d = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    return 1 + ((7 - d) % 7);
+  }
+  function inDst(y, m, d) {
+    if (m > 10 || m < 4) return true;
+    if (m === 10) return d >= firstSunday(y, 10);
+    if (m === 4) return d < firstSunday(y, 4);
+    return false;
+  }
+  // Minutes that local clocks are ahead of market time on a given date.
+  function clockOffset(id, y, m, d) {
+    if (id === "NSW1" || id === "VIC1" || id === "TAS1") return inDst(y, m, d) ? 60 : 0;
+    if (id === "SA1") return inDst(y, m, d) ? 30 : -30;
+    return 0;
+  }
+
+  // Dates: 2026-03-01, 2026/03/01, 20260301 or 01/03/2026 (day first, as in Australia), with an optional time.
+  function upDate(s) {
+    s = String(s || "").trim().replace(/^"|"$/g, "");
+    var m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?$/) ||
+      s.match(/^(\d{4})(\d{2})(\d{2})(?:[ T]?(\d{2}):?(\d{2}))?$/);
+    var y, mo, d, h, mi;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; h = m[4]; mi = m[5]; }
+    else {
+      m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm|AM|PM)?)?$/);
+      if (!m) return null;
+      d = +m[1]; mo = +m[2]; y = +m[3]; h = m[4]; mi = m[5];
+      if (h !== undefined && m[6]) { h = +h % 12 + (/pm/i.test(m[6]) ? 12 : 0); }
+    }
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    var hasTime = h !== undefined;
+    return { ms: Date.UTC(y, mo - 1, d, hasTime ? +h : 0, hasTime ? +mi : 0), hasTime: hasTime };
+  }
+  function upTime(s) {
+    var m = String(s || "").trim().replace(/^"|"$/g, "").match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm|AM|PM)?$/);
+    if (!m) return null;
+    var h = +m[1];
+    if (m[3]) h = h % 12 + (/pm/i.test(m[3]) ? 12 : 0);
+    return h * 60 + (+m[2]);
+  }
+  function upNum(s) {
+    s = String(s == null ? "" : s).trim().replace(/^"|"$/g, "");
+    if (s === "" || !/^-?\d*\.?\d+(e-?\d+)?$/i.test(s)) return null;
+    return parseFloat(s);
+  }
+
+  // Returns { rows: [{ms, kwh}], mins, format, note, base } where ms marks the interval start.
+  function upParse(text, opts) {
+    var lines = text.split(/\r?\n/);
+    var isNem12 = lines.some(function (l) { return /^200,/.test(l); }) && lines.some(function (l) { return /^300,/.test(l); });
+    var vals = {}, mins = null, chans = {}, skipped = {};
+    if (isNem12) {
+      var use = false, factor = 1, L = 30, ch = "";
+      lines.forEach(function (l) {
+        var f = l.split(",");
+        if (f[0] === "200") {
+          ch = (f[4] || "").trim().toUpperCase();
+          var uom = (f[7] || "").trim().toUpperCase();
+          L = parseInt(f[8], 10) || 30;
+          factor = uom === "KWH" ? 1 : uom === "WH" ? 0.001 : uom === "MWH" ? 1000 : null;
+          use = /^E/.test(ch) && factor !== null;
+          if (use) chans[ch] = 1; else skipped[ch || "unknown"] = 1;
+        } else if (f[0] === "300" && use) {
+          var dt = upDate(f[1]);
+          if (!dt) return;
+          var n = Math.round(1440 / L);
+          mins = L;
+          for (var i = 0; i < n; i++) {
+            var v = upNum(f[2 + i]);
+            if (v === null) continue;
+            vals[ch + "|" + (dt.ms + i * L * 60000)] = v * factor;   // a later 300 record for the same day replaces an earlier one
+          }
+        }
+      });
+      var sum = {};
+      Object.keys(vals).forEach(function (k) { var ms = +k.split("|")[1]; sum[ms] = (sum[ms] || 0) + vals[k]; });
+      var rows = Object.keys(sum).map(function (k) { return { ms: +k, kwh: sum[k] }; }).sort(function (a, b) { return a.ms - b.ms; });
+      var sk = Object.keys(skipped);
+      return { rows: rows, mins: mins, format: "NEM12", base: "market",
+        note: "Consumption channels used: " + (Object.keys(chans).join(", ") || "none") + "." + (sk.length ? " Channels left out (export or other measures): " + sk.join(", ") + "." : "") };
+    }
+    var unit = opts.unit === "wh" ? 0.001 : 1;
+    var out = [], wideL = null;
+    lines.forEach(function (l) {
+      if (!l.trim()) return;
+      var f = l.split(/[,;\t]/);
+      var dt = upDate(f[0]);
+      if (!dt) return;
+      var rest = f.slice(1);
+      if (!dt.hasTime && rest.length) {
+        var t = upTime(rest[0]);
+        if (t !== null) { dt = { ms: dt.ms + t * 60000, hasTime: true }; rest = rest.slice(1); }
+      }
+      var nums = rest.map(upNum).filter(function (v) { return v !== null; });
+      if (!nums.length) return;
+      if (!dt.hasTime && [24, 48, 96, 288].indexOf(nums.length) >= 0) {
+        wideL = 1440 / nums.length;
+        nums.forEach(function (v, i) { out.push({ ms: dt.ms + i * wideL * 60000, kwh: v * unit }); });
+      } else if (dt.hasTime) {
+        out.push({ ms: dt.ms, kwh: nums[0] * unit });
+      }
+    });
+    out.sort(function (a, b) { return a.ms - b.ms; });
+    if (wideL) mins = wideL;
+    else {
+      var count = {};
+      for (var i = 1; i < out.length && i < 5000; i++) {
+        var g = Math.round((out[i].ms - out[i - 1].ms) / 60000);
+        if (g > 0) count[g] = (count[g] || 0) + 1;
+      }
+      var best = Object.keys(count).sort(function (a, b) { return count[b] - count[a]; })[0];
+      mins = best ? +best : null;
+      if (mins && opts.edge === "end") out.forEach(function (r) { r.ms -= mins * 60000; });
+    }
+    return { rows: out, mins: mins, format: wideL ? "CSV, one row per day" : "CSV, one row per interval", base: opts.time, note: "" };
+  }
+
+  function upIntensity(id, ms) {
+    var dt = new Date(ms), y = dt.getUTCFullYear(), mo = dt.getUTCMonth() + 1, d = dt.getUTCDate(), h = dt.getUTCHours();
+    var key = y + "-" + (mo < 10 ? "0" : "") + mo;
+    var dh = region(id).dayHour[key];
+    if (dh && d >= dh.start && d - dh.start < dh.days) return { i: dh.i[d - dh.start][h], exact: true };
+    var hm = C.months.filter(function (m) { return m.yearKind === "head" && m.month === mo; })[0];
+    return { i: region(id).profileMonth[hm.key][h], exact: false };
+  }
+  function upSeason(s, mo, d) {
+    var md = (mo < 10 ? "0" : "") + mo + "-" + (d < 10 ? "0" : "") + d;
+    for (var k = 0; k < s.seasons.length; k++) {
+      var ok = s.seasons[k].ranges.some(function (r) { return r[0] <= r[1] ? (md >= r[0] && md <= r[1]) : (md >= r[0] || md <= r[1]); });
+      if (ok) return k;
+    }
+    return -1;
+  }
+
+  function renderUpload() {
+    var body = $("up-body");
+    if (!body) return;
+    if (!UP.text) { body.innerHTML = ""; return; }
+    var id = whyState.region, s = whySourceById(whyState.source);
+    var parsed = upParse(UP.text, { unit: $("up-unit").value, edge: $("up-edge").value, time: $("up-time").value });
+    var rows = parsed.rows;
+    if (!rows.length || !parsed.mins) {
+      body.innerHTML = '<p class="why-none"><strong>No interval data found in ' + escapeHtml(UP.name) + ".</strong> The file needs NEM12 records (200 and 300 lines), or a date and time column followed by a usage column, or one row per day with 24, 48, 96 or 288 values.</p>";
+      return;
+    }
+    // convert local clock times to market time where needed
+    if (parsed.base === "local") rows = rows.map(function (r) {
+      var dt = new Date(r.ms);
+      return { ms: r.ms - clockOffset(id, dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()) * 60000, kwh: r.kwh };
+    });
+    var share = Math.min(100, Math.max(0, parseFloat($("up-share").value) || 0)) / 100;
+    var prof = region(id).profileYear.head;
+    var cleanH = 0;
+    for (var ch = 1; ch < 24; ch++) if (prof[ch] < prof[cleanH]) cleanH = ch;
+    var tot = 0, tonnes = 0, exact = 0, days = {}, wkd = {}, wke = {};
+    var byHourWd = [], byHourWe = [];
+    for (var z = 0; z < 24; z++) { byHourWd.push(0); byHourWe.push(0); }
+    var nSeasons = s ? s.seasons.length : 0, band = [];
+    for (var q = 0; q < nSeasons; q++) band.push({ peak: 0, mid: 0, low: 0, peakT: 0, cost: 0, weekend: 0, weekendCost: 0 });
+    var weekendPriced = true;
+    rows.forEach(function (r) {
+      var dt = new Date(r.ms), h = dt.getUTCHours();
+      var dayKey = Math.floor(r.ms / 86400000);
+      var it = upIntensity(id, r.ms);
+      if (it.exact) exact++;
+      var t = r.kwh * it.i / 1000;
+      tot += r.kwh; tonnes += t; days[dayKey] = 1;
+      // rate windows follow the local clock
+      var lt = new Date(r.ms + clockOffset(id, dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()) * 60000);
+      var wd = lt.getUTCDay(), weekday = wd >= 1 && wd <= 5, lh = lt.getUTCHours();
+      if (weekday) { byHourWd[h] += r.kwh; wkd[dayKey] = 1; } else { byHourWe[h] += r.kwh; wke[dayKey] = 1; }
+      if (!s) return;
+      var k = upSeason(s, lt.getUTCMonth() + 1, lt.getUTCDate());
+      if (k < 0) return;
+      var se = s.seasons[k], b = band[k];
+      if (!weekday) {
+        b.weekend += r.kwh;
+        if (se.weekend_rates_inc_gst_c && se.weekend_rates_inc_gst_c.length === 1) b.weekendCost += r.kwh * se.weekend_rates_inc_gst_c[0] / 100;
+        else weekendPriced = false;
+        return;
+      }
+      var hiB = se.bands[0], loB = se.bands[se.bands.length - 1];
+      if (se.bands.length === 1) { b.low += r.kwh; b.cost += r.kwh * loB.rate_inc_gst_c / 100; return; }
+      if (se.peak_weights[lh] > 0) { b.peak += r.kwh; b.peakT += t; b.cost += r.kwh * hiB.rate_inc_gst_c / 100; }
+      else if (se.target_weights[lh] > 0) { b.low += r.kwh; b.cost += r.kwh * loB.rate_inc_gst_c / 100; }
+      else { b.mid += r.kwh; b.cost += r.kwh * se.bands[1].rate_inc_gst_c / 100; }
+    });
+    var nDays = Object.keys(days).length, nWd = Object.keys(wkd).length, nWe = Object.keys(wke).length;
+    var first = new Date(rows[0].ms), last = new Date(rows[rows.length - 1].ms);
+    var fmtD = function (d) { return d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + d.getUTCFullYear(); };
+    var avgT = tot * region(id).head.intensity / 1000;
+    var diff = avgT ? (tonnes / avgT - 1) * 100 : 0;
+    var kwhF = function (x) { return Math.round(x).toLocaleString("en-AU"); };
+    var tF = function (x) { return x >= 10 ? x.toFixed(1) : x.toFixed(2); };
+
+    var head = "<p>Read " + rows.length.toLocaleString("en-AU") + " intervals of " + parsed.mins + " minutes from <strong>" + escapeHtml(UP.name) + "</strong> (" + escapeHtml(parsed.format) +
+      "): " + nDays + " days, " + fmtD(first) + " to " + fmtD(last) + ". " + escapeHtml(parsed.note) + "</p>";
+    var matchLine = "<p class=\"why-small\">" + Math.round(exact / rows.length * 100) + "% of intervals were matched to the grid intensity of the same hour on the same day in " + escapeHtml(C.names[id]) +
+      (exact < rows.length ? "; the rest use the 2026 average for that hour and month" : "") + ". Intensity is for generation inside the region, as on the rest of this page.</p>";
+    var tiles = '<div class="why-total up-tiles">' +
+      '<div><span class="k">Total use</span><span class="v">' + kwhF(tot) + " kWh</span></div>" +
+      '<div><span class="k">Emissions, counted hour by hour</span><span class="v">' + tF(tonnes) + " t CO2e</span></div>" +
+      '<div><span class="k">Emissions, using the annual average</span><span class="v">' + tF(avgT) + " t CO2e</span></div>" +
+      '<div><span class="k">Difference</span><span class="v">' + (Math.abs(diff) < 0.05 ? "about the same" : (diff < 0 ? "▼ " : "▲ ") + Math.abs(diff).toFixed(1) + "%") + "</span></div></div>";
+    var diffWords = Math.abs(diff) < 0.5 ? "Counting hour by hour gives about the same result as the annual average for this site."
+      : "Counting hour by hour gives " + Math.abs(diff).toFixed(1) + "% " + (diff < 0 ? "lower" : "higher") + " emissions than the annual average of " + num(region(id).head.intensity) + " " + UNIT +
+        ", because " + (diff < 0 ? "more of the use at this site falls in cleaner hours." : "more of the use at this site falls in dirtier hours.");
+
+    var priced = "", shiftHtml = "";
+    if (s) {
+      var rowsHtml = "", cost = 0, weCost = 0, moved = 0, dollars = 0, tCut = 0, tClean = 0, peakAll = 0, wdAll = 0;
+      s.seasons.forEach(function (se, k) {
+        var b = band[k], wd = b.peak + b.mid + b.low;
+        if (!wd && !b.weekend) return;
+        cost += b.cost; weCost += b.weekendCost; peakAll += b.peak; wdAll += wd;
+        var three = se.bands.length === 3, single = se.bands.length === 1;
+        rowsHtml += "<tr><td>" + escapeHtml(whySeasonName(se)) + '</td><td class="n">' + (single ? "" : kwhF(b.peak)) + '</td><td class="n">' + (three ? kwhF(b.mid) : "") +
+          '</td><td class="n">' + kwhF(b.low) + '</td><td class="n">' + whyMoney(b.cost) + "</td></tr>";
+        if (se.saving_c_per_kwh > 0 && b.peak > 0) {
+          var mv = b.peak * share;
+          moved += mv;
+          dollars += mv * se.saving_c_per_kwh / 100;
+          var loI = whyWeighted(se.target_weights, prof);
+          tCut += b.peakT * share - mv * loI / 1000;
+          tClean += b.peakT * share - mv * prof[cleanH] / 1000;
+        }
+      });
+      priced = '<h3 class="why-h">Weekday use by rate window</h3><div class="tbl-wrap"><table class="why-table"><thead><tr><th>Season</th><th class="n">Highest priced window (kWh)</th><th class="n">Middle window (kWh)</th><th class="n">Lowest priced window (kWh)</th><th class="n">Weekday energy charges</th></tr></thead><tbody>' +
+        rowsHtml + "</tbody></table></div>" +
+        '<p class="why-small">' + (wdAll ? Math.round(peakAll / wdAll * 100) + "% of weekday use falls in the highest priced window. " : "") +
+        "Weekday energy charges over the period in the file are about " + whyMoney(cost) + " including GST, on " + escapeHtml(s.provider) + " " + escapeHtml(s.plan_name) + ". " +
+        (weekendPriced ? (weCost > 0 ? "Weekend use at the single weekend rate adds about " + whyMoney(weCost) + ". " : "")
+          : "Weekend use (" + kwhF(band.reduce(function (a, b) { return a + b.weekend; }, 0)) + " kWh) is not priced, because the rate data on this page does not hold the weekend rate windows for this plan. ") +
+        "Supply charges are not included.</p>";
+      if (moved > 0) {
+        shiftHtml = '<h3 class="why-h">If ' + Math.round(share * 100) + "% of weekday peak window use moved</h3>" +
+          "<p>Moving " + kwhF(moved) + " kWh over the " + nDays + " days in the file from the highest priced window to the lowest priced window lowers weekday energy charges by about " + whyMoney(dollars) +
+          (tCut >= 0.005 ? " and lowers emissions by about " + tF(tCut) + " t CO2e." : tCut <= -0.005 ? ", but raises emissions by about " + tF(-tCut) + " t CO2e, because the cheaper window is dirtier." : ", with about the same emissions.") +
+          " Moving the same use into the cleanest hour of the day (" + hs(cleanH) + " market time) instead would lower emissions by about " + tF(tClean) + " t CO2e.</p>" +
+          '<p class="why-small">The use moved out is counted at the intensity of the hours it actually happened in. The use moved in is counted at the 2026 average intensity of the lowest priced window, or of the cleanest hour.</p>';
+      } else if (share > 0) {
+        shiftHtml = "<p>This plan has no weekday price difference in the period of the file, or the file has no weekday use in the highest priced window, so no shift is priced.</p>";
+      }
+    }
+    body.innerHTML = '<div class="up-result">' + head + tiles + "<p>" + escapeHtml(diffWords) + "</p>" + matchLine +
+      '<h3 class="why-h">Average day at the site</h3><div class="legend" id="up-leg" aria-hidden="true"></div><div id="up-chart" class="chart" style="height:320px"></div>' +
+      priced + shiftHtml + '<p class="why-label">' + escapeHtml(WHY_LABEL) + "</p></div>";
+    var hrs = [];
+    for (var x = 0; x < 24; x++) hrs.push(x);
+    var ht = hourTicks();
+    plot("up-chart", [
+      { type: "bar", name: "Weekdays", x: hrs, y: byHourWd.map(function (v) { return nWd ? v / nWd : 0; }), marker: { color: NAVY }, hovertemplate: "Weekdays, %{x}:00: %{y:.1f} kWh<extra></extra>" },
+      { type: "bar", name: "Weekends", x: hrs, y: byHourWe.map(function (v) { return nWe ? v / nWe : 0; }), marker: { color: "#5C7AA6" }, hovertemplate: "Weekends, %{x}:00: %{y:.1f} kWh<extra></extra>" },
+      { type: "scatter", mode: "lines", name: "Grid intensity", x: hrs, y: prof, yaxis: "y2", line: { color: TEAL, width: 2.5 }, hovertemplate: "Grid intensity, %{x}:00: %{y:.2f} " + UNIT + "<extra></extra>" }
+    ], baseLayout(320, {
+      barmode: "group", margin: { l: 52, r: 52, t: 8, b: 40 },
+      xaxis: { tickvals: ht.tickvals, ticktext: ht.ticktext, range: ht.range, title: "Hour of day (market time)" },
+      yaxis: { title: "kWh per hour, average day", rangemode: "tozero" },
+      yaxis2: { title: UNIT, overlaying: "y", side: "right", rangemode: "tozero", showgrid: false, tickformat: ".2f", nticks: 5, tickfont: { color: GREY, size: 11 }, titlefont: { size: 11, color: GREY } }
+    }));
+    $("up-chart").setAttribute("aria-label", "Chart: average weekday and weekend use by hour of day in kWh, with the 2026 average grid intensity for " + C.names[id] + " by hour.");
+    $("up-leg").innerHTML = htmlLegend([{ label: "Weekdays", colour: NAVY }, { label: "Weekends", colour: "#5C7AA6" }, { label: "Grid intensity, 2026 average day", colour: TEAL, kind: "line" }]);
+  }
+
+  function upInit() {
+    var f = $("up-file");
+    if (!f) return;
+    f.addEventListener("change", function () {
+      var file = f.files && f.files[0];
+      if (!file) return;
+      var rd = new FileReader();
+      rd.onload = function () { UP.text = String(rd.result); UP.name = file.name; renderUpload(); };
+      rd.onerror = function () { $("up-body").innerHTML = '<p class="why-none">The file could not be read.</p>'; };
+      rd.readAsText(file);
+    });
+    ["up-time", "up-edge", "up-unit", "up-share"].forEach(function (k) {
+      $(k).addEventListener(k === "up-share" ? "input" : "change", renderUpload);
+    });
+  }
+
   function whyInit() {
     var rs = $("why-region");
     if (!rs) return;
@@ -1182,8 +1477,8 @@
     }).join("");
     rs.value = whyState.region;
     whyFillSources();
-    rs.addEventListener("change", function () { whyState.region = rs.value; whyState.source = null; whyFillSources(); renderWhy(); });
-    $("why-source").addEventListener("change", function () { whyState.source = this.value; renderWhy(); });
+    rs.addEventListener("change", function () { whyState.region = rs.value; whyState.source = null; whyFillSources(); renderWhy(); renderUpload(); });
+    $("why-source").addEventListener("change", function () { whyState.source = this.value; renderWhy(); renderUpload(); });
     $("why-kwh").addEventListener("input", function () { whyState.kwh = parseFloat(this.value); renderWhy(); });
     renderWhy();
   }
@@ -1590,6 +1885,7 @@
   bindControls();
   renderAll();
   whyInit();
+  upInit();
   bindPrint();
   window.addEventListener("hashchange", function () { showTab(tabFromHash()); });
   showTab(tabFromHash(), true);
