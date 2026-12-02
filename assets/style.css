@@ -94,3 +94,42 @@ body{margin:0;background:var(--light);color:var(--navy);font-family:Arial,Helvet
   .kv{font-size:26px}
   .exhibit h2{font-size:18px}
 }
+
+/* Header credit line is a formal attribution, not a short uppercase kicker. */
+.overline{text-transform:none;letter-spacing:.04em;max-width:920px;margin:0 auto;line-height:1.45;font-size:13px}
+
+.controls{background:#fff;border:1px solid var(--rule);border-radius:4px;padding:16px 20px;margin-bottom:18px}
+.ctrl-regions{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ctrl-field{display:block;min-width:0}
+.ctrl-label{display:block;font-size:12px;font-weight:bold;color:var(--grey);margin-bottom:6px}
+.controls select,.year-toggle button{
+  font-family:Arial,Helvetica,sans-serif;font-size:15px;color:var(--navy);
+  border:1px solid var(--rule);border-radius:4px;background:#fff;padding:8px 10px
+}
+.controls select{width:100%}
+.region-note{margin:10px 0 0;font-size:13px;color:var(--grey)}
+.ctrl-months{margin-top:16px}
+.year-toggle{display:flex;flex-wrap:wrap;gap:0;margin-bottom:12px}
+.year-toggle button{border-radius:0;margin:0;cursor:pointer;background:var(--light)}
+.year-toggle button:first-child{border-radius:4px 0 0 4px}
+.year-toggle button:last-child{border-radius:0 4px 4px 0}
+.year-toggle button + button{border-left:0}
+.year-toggle button.is-on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.year-toggle button:focus-visible{outline:2px solid var(--teal);outline-offset:2px;z-index:1}
+.slider-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.month-now{font-weight:bold;font-size:15px;color:var(--navy)}
+#month-slider{width:100%;margin:8px 0 4px;accent-color:var(--teal);height:28px}
+.slider-ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--grey)}
+.compare-toggle{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:14px;color:var(--navy);cursor:pointer}
+.compare-toggle input{margin-top:3px;accent-color:var(--teal)}
+.yoy thead th.delta{cursor:default;position:relative}
+.yoy thead .has-tip{display:inline-flex;justify-content:center;width:100%}
+.yoy thead .tip{background:#fff;color:var(--navy);border:1px solid var(--rule);text-align:left}
+.yoy thead .tip::before{border-bottom-color:#fff}
+#ex-month-hour[hidden]{display:none}
+
+@media (max-width:800px){
+  .ctrl-regions{grid-template-columns:1fr}
+  .year-toggle button{flex:1 1 auto}
+  .overline{font-size:12px;letter-spacing:.02em}
+}

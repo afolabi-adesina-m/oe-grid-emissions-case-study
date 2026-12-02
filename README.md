@@ -1,6 +1,6 @@
 # When is Australian grid electricity cleanest?
 
-A student case study at Sheridan College. This page shows hourly electricity generation and emissions for New South Wales and Queensland, from 1 December 2025 to 30 November 2026, with a year on year comparison against the earlier year.
+Prepared for CarbonSuite by the Centre for Applied AI (CAAI), Sheridan College. This page shows hourly electricity generation and emissions for Australian regions, from 1 December 2025 to 30 November 2026, with a year on year comparison against the earlier year. The default view compares New South Wales and Queensland. You can choose any two of the six regions, and any month from December 2024 to November 2026.
 
 Open the page at [afolabi-adesina-m.github.io/oe-grid-emissions-case-study](https://afolabi-adesina-m.github.io/oe-grid-emissions-case-study/). It is a static site: all of the data is in the page, and it makes no calls to any service.
 
