@@ -7,7 +7,7 @@
   <div class="overline">Prepared for CarbonSuite by the Centre for Applied AI (CAAI), Sheridan College | December 2026</div>
   <h1>When is Australian grid electricity cleanest?</h1>
   <div class="regions-line" id="regions-line">New South Wales and Queensland</div>
-  <p class="lede">Hourly electricity generation and emissions, 1 December 2025 to 30 November 2026, compared with the earlier year. Choose two regions and a month to explore the data.</p>
+  <p class="lede">Hourly electricity generation and emissions for 2026, compared with 2025. Choose two regions and a month to explore the data.</p>
 </header>
 <main class="page">
 <section class="controls" aria-label="Region and month controls">
@@ -21,13 +21,13 @@
   <div class="ctrl-months">
     <div class="year-toggle" role="group" aria-label="Time span">
       <button type="button" id="btn-all" class="is-on">All months</button>
-      <button type="button" id="btn-prior">Earlier year</button>
-      <button type="button" id="btn-head">Headline year</button>
+      <button type="button" id="btn-prior">2025</button>
+      <button type="button" id="btn-head">2026</button>
     </div>
     <div class="slider-block">
       <div class="slider-head">
         <label for="month-slider" class="ctrl-label">Month</label>
-        <div class="month-now" id="month-label">All months, December 2024 to November 2026</div>
+        <div class="month-now" id="month-label">All months</div>
       </div>
       <input type="range" id="month-slider" min="0" max="23" value="12" step="1" aria-valuetext="All months">
       <div class="slider-ticks" aria-hidden="true"><span>Dec 2024</span><span>Dec 2025</span><span>Nov 2026</span></div>
@@ -58,10 +58,10 @@
 <section class="block">
   <div class="ex-title"><h2 class="block-title">Year on year comparison</h2>
     <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-yoy"><span class="info" aria-hidden="true">i</span>
-    <span class="tip" id="tip-yoy" role="tooltip">The headline year is 1 December 2025 to 30 November 2026 (365 days). The earlier year is 3 December 2024 to 30 November 2025 (363 days), because the data source allows access to only the last 730 days. The delta column shows the change from 2025 to 2026.</span></span>
+    <span class="tip" id="tip-yoy" role="tooltip">2026 is 1 December 2025 to 30 November 2026 (365 days). 2025 is 3 December 2024 to 30 November 2025 (363 days), because the data source allows access to only the last 730 days. The delta column shows the change from 2025 to 2026.</span></span>
   </div>
   <div id="yoy-mount"></div>
-  <p class="download">Download the data: <a href="assets/daily_regions.csv">daily figures for all six regions</a> (comma separated values, headline year and earlier year).</p>
+  <p class="download">Download the data: <a href="assets/daily_regions.csv">daily figures for all six regions</a> (comma separated values, 2025 and 2026).</p>
 </section>
 
 <section class="exhibit" id="ex-week">
@@ -82,7 +82,7 @@
       <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ex-prof"><span class="info" aria-hidden="true">i</span>
       <span class="tip" id="tip-ex-prof" role="tooltip">Each point is the average for that clock hour. The pale band marks 10 am to 3 pm, when solar output is usually highest. Choose a month on the slider to see the average day in that month, and use the compare box to overlay the same month a year apart. Hover or tap the dots for the cleanest and dirtiest hours.</span></span>
     </div>
-    <p class="sub" id="sub-prof">Headline year, December 2025 to November 2026, compared with the earlier year. Intensity in t CO2e per MWh.</p>
+    <p class="sub" id="sub-prof">2026, compared with 2025. Intensity in t CO2e per MWh.</p>
   </div>
   <div class="legend" id="leg-prof" aria-hidden="true"></div>
   <div class="pair" id="pair-prof"></div>
@@ -104,9 +104,9 @@
   <div class="ex-head"><span class="ex-num">Exhibit 3</span>
     <div class="ex-title"><h2 id="title-month">Winter months are the dirtiest</h2>
       <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ex-month"><span class="info" aria-hidden="true">i</span>
-      <span class="tip" id="tip-ex-month" role="tooltip">Each point is the total emissions in the month divided by the total generation in the month. The two lines share a December to November axis so each month can be compared with the same month a year earlier. The dotted grey line is the earlier year, December 2024 to November 2025 (the first point holds 29 days because the series starts on 3 December 2024). The solid line is the headline year, December 2025 to November 2026. The selected month is highlighted. Hover or tap the dots for the cleanest and dirtiest months of the headline year.</span></span>
+      <span class="tip" id="tip-ex-month" role="tooltip">Each point is the total emissions in the month divided by the total generation in the month. The two lines share a December to November axis so each month can be compared with the same month a year earlier. The dotted grey line is 2025, from 3 December 2024 to 30 November 2025 (the first point holds 29 days because the series starts on 3 December 2024). The solid line is 2026, from 1 December 2025 to 30 November 2026. The selected month is highlighted. Hover or tap the dots for the cleanest and dirtiest months of 2026.</span></span>
     </div>
-    <p class="sub" id="sub-month">Each month of the headline year compared with the same month of the earlier year. Intensity in t CO2e per MWh.</p>
+    <p class="sub" id="sub-month">Each month of 2026 compared with the same month of 2025. Intensity in t CO2e per MWh.</p>
   </div>
   <div class="legend" id="leg-month" aria-hidden="true"></div>
   <div class="pair" id="pair-month"></div>
@@ -116,9 +116,9 @@
   <div class="ex-head"><span class="ex-num">Exhibit 4</span>
     <div class="ex-title"><h2 id="title-mix">Coal still supplies more than half</h2>
       <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ex-mix"><span class="info" aria-hidden="true">i</span>
-      <span class="tip" id="tip-ex-mix" role="tooltip">Each bar adds up to 100% of the generation in that month. The first twelve bars are the earlier year, December 2024 to November 2025. After the divider, the next twelve bars are the headline year, December 2025 to November 2026. Month labels include the year. Renewable means solar, wind, hydro and bioenergy. Battery discharging is stored electricity released back to the grid, so it is not counted as renewable. The selected month is highlighted. Hover or tap the dots for the months with the highest and lowest renewable share.</span></span>
+      <span class="tip" id="tip-ex-mix" role="tooltip">Each bar adds up to 100% of the generation in that month. The first twelve bars are 2025, from 3 December 2024 to 30 November 2025. After the divider, the next twelve bars are 2026, from 1 December 2025 to 30 November 2026. Month labels include the year. Renewable means solar, wind, hydro and bioenergy. Battery discharging is stored electricity released back to the grid, so it is not counted as renewable. The selected month is highlighted. Hover or tap the dots for the months with the highest and lowest renewable share.</span></span>
     </div>
-    <p class="sub" id="sub-mix">Share of generation, December 2024 to November 2026. The vertical line marks the start of the headline year in December 2025.</p>
+    <p class="sub" id="sub-mix">Share of generation in 2025 and 2026. The vertical line marks the start of 2026.</p>
   </div>
   <div class="legend" id="leg-mix" aria-hidden="true"></div>
   <div class="pair" id="pair-mix"></div>
@@ -128,9 +128,9 @@
   <div class="ex-head"><span class="ex-num">Exhibit 5</span>
     <div class="ex-title"><h2>Midday stays the cleanest hour</h2>
       <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ex-heat"><span class="info" aria-hidden="true">i</span>
-      <span class="tip" id="tip-ex-heat" role="tooltip">Each cell is the average intensity for one hour of the day in one month. The axis runs from December 2024 to November 2026, and each month label includes the year. The vertical line marks the start of the headline year. Light teal is the cleanest and dark navy is the most emissions intensive. Both charts use the same colours. The selected month is highlighted. Hover or tap the dots for the cleanest and dirtiest cells.</span></span>
+      <span class="tip" id="tip-ex-heat" role="tooltip">Each cell is the average intensity for one hour of the day in one month. Month labels include the year. The vertical line marks the start of 2026, which is 1 December 2025 to 30 November 2026. 2025 is 3 December 2024 to 30 November 2025. Light teal is the cleanest and dark navy is the most emissions intensive. Both charts use the same colours. The selected month is highlighted. Hover or tap the dots for the cleanest and dirtiest cells.</span></span>
     </div>
-    <p class="sub" id="sub-heat">Hour and month, December 2024 to November 2026, t CO2e per MWh.</p>
+    <p class="sub" id="sub-heat">Hour and month in 2025 and 2026, t CO2e per MWh.</p>
   </div>
   <div class="legend scale" id="leg-heat" aria-hidden="true"></div>
   <div class="pair" id="pair-heat"></div>
@@ -138,7 +138,7 @@
 </main>
 <footer class="footer">
 <p>Source: Open Electricity (openelectricity.org.au), API version 4, retrieved December 2026. Licensed under Creative Commons Attribution NonCommercial 4.0 (CC BY-NC 4.0) and used here for an academic case study. Prepared for CarbonSuite by the Centre for Applied AI (CAAI), Sheridan College.</p>
-<p>Notes: emissions intensity is shown in tonnes of carbon dioxide equivalent (t CO2e) per megawatt hour (MWh), the same number as kilograms per kilowatt hour (kg CO2e per kWh). Lower is cleaner. Intensity is emissions from generation inside each region divided by generation in that region, so it excludes imports between regions and is not the official National Greenhouse Accounts factor. Generation includes battery discharging and excludes battery charging and pumped hydro load. Times are local market time: Australian Eastern Standard Time, with no daylight saving, for New South Wales, Queensland, Victoria, South Australia and Tasmania, and Australian Western Standard Time for Western Australia. The earlier year starts on 3 December 2024, not 1 December 2024, because the data source allows access to only the last 730 days. This page holds all of its data and makes no calls to any service.</p>
+<p>Notes: emissions intensity is shown in tonnes of carbon dioxide equivalent (t CO2e) per megawatt hour (MWh), the same number as kilograms per kilowatt hour (kg CO2e per kWh). Lower is cleaner. Intensity is emissions from generation inside each region divided by generation in that region, so it excludes imports between regions and is not the official National Greenhouse Accounts factor. Generation includes battery discharging and excludes battery charging and pumped hydro load. Times are local market time: Australian Eastern Standard Time, with no daylight saving, for New South Wales, Queensland, Victoria, South Australia and Tasmania, and Australian Western Standard Time for Western Australia. 2025 is 3 December 2024 to 30 November 2025, and starts on 3 December 2024, not 1 December 2024, because the data source allows access to only the last 730 days. 2026 is 1 December 2025 to 30 November 2026. This page holds all of its data and makes no calls to any service.</p>
 </footer>
 <noscript><p class="footer">This page needs JavaScript to draw the charts.</p></noscript>
 <script src="assets/plotly.min.js"></script>

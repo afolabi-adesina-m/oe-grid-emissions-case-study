@@ -209,13 +209,13 @@
       if (m.key === "2024-12") label += " (from 3 December)";
       valuetext = m.long;
     } else if (state.mode === "prior") {
-      label = "Earlier year, December 2024 to November 2025";
+      label = "2025";
       valuetext = label;
     } else if (state.mode === "head") {
-      label = "Headline year, December 2025 to November 2026";
+      label = "2026";
       valuetext = label;
     } else {
-      label = "All months, December 2024 to November 2026";
+      label = "All months";
       valuetext = label;
     }
     $("month-label").textContent = label;
@@ -237,7 +237,7 @@
   function hourTip(which, nowH, nowI, oldH, oldI) {
     var also = nowH === oldH ? "also " : "";
     return "Average intensity at this hour was " + num(nowI) + " " + UNIT +
-      ". In the earlier year the " + which + " hour was " + also + hs(oldH) + " (" + num(oldI) + " " + UNIT + ").";
+      ". In 2025 the " + which + " hour was " + also + hs(oldH) + " (" + num(oldI) + " " + UNIT + ").";
   }
 
   function kpiCard(label, value, unit, tip, tipId) {
@@ -256,10 +256,10 @@
     var direction = di < 0 ? "lower" : "higher";
     var cards = [
       kpiCard("Average intensity", num(h.intensity), UNIT,
-        Math.round(Math.abs(di) * 100) + "% " + direction + " than the earlier year, which was " + num(p.intensity) + " " + UNIT + ".",
+        Math.round(Math.abs(di) * 100) + "% " + direction + " than 2025, which was " + num(p.intensity) + " " + UNIT + ".",
         "tip-" + slot + "-intensity"),
       kpiCard("Renewable share", pct(h.ren), "",
-        shareWords(p.ren, h.ren, true, true) + " on the earlier year, which was " + pct(h.ren === h.ren ? p.ren : p.ren) + ".",
+        shareWords(p.ren, h.ren, true, true) + " on 2025, which was " + pct(p.ren) + ".",
         "tip-" + slot + "-renewable"),
       kpiCard("Cleanest hour", hs(h.clean_h), "",
         hourTip("cleanest", h.clean_h, h.clean_i, p.clean_h, p.clean_i),
@@ -268,12 +268,12 @@
         hourTip("dirtiest", h.dirty_h, h.dirty_i, p.dirty_h, p.dirty_i),
         "tip-" + slot + "-dirty"),
       kpiCard("Avoided per MWh", num(h.saving), "t CO2e",
-        "Tonnes of carbon dioxide equivalent avoided when 1 MWh of use moves from the dirtiest hour to the cleanest hour. The earlier year was " + num(p.saving) + " t CO2e.",
+        "Tonnes of carbon dioxide equivalent avoided when 1 MWh of use moves from the dirtiest hour to the cleanest hour. In 2025 it was " + num(p.saving) + " t CO2e.",
         "tip-" + slot + "-saving")
     ];
-    // Fix renewable tip: "Up 2.1 points on the earlier year, which was 38.8%."
+    // Renewable tip is rebuilt below.
     cards[1] = kpiCard("Renewable share", pct(h.ren), "",
-      cap(shareWords(p.ren, h.ren, true, true)) + " on the earlier year, which was " + pct(p.ren) + ".",
+      cap(shareWords(p.ren, h.ren, true, true)) + " on 2025, which was " + pct(p.ren) + ".",
       "tip-" + slot + "-renewable");
     return '<div class="col"><h3 class="region" style="border-color:' + colourOf(slot) + '">' + escapeHtml(region(id).name) + "</h3>" +
       '<div class="kpis">' + cards.join("") + "</div></div>";
@@ -338,8 +338,8 @@
     ];
     var head = "<tr><th rowspan='2'>Measure</th><th colspan='3'>" + escapeHtml(region(ids[0]).name) +
       "</th><th colspan='3'>" + escapeHtml(region(ids[1]).name) + "</th></tr>" +
-      "<tr><th>Earlier year</th><th>Headline year</th>" + deltaHead() +
-      "<th>Earlier year</th><th>Headline year</th>" + deltaHead() + "</tr>";
+      "<tr><th>2025</th><th>2026</th>" + deltaHead() +
+      "<th>2025</th><th>2026</th>" + deltaHead() + "</tr>";
     var body = rows.map(function (row) {
       var cells = ids.map(function (id) {
         var p = region(id).prior, h = region(id).head;
@@ -349,7 +349,7 @@
     }).join("");
     var wide = '<div class="tablewrap yoy-wide"><table class="yoy"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>";
     var narrow = ids.map(function (id, idx) {
-      var sub = "<tr><th>Measure</th><th>Earlier year</th><th>Headline year</th>" + deltaHead() + "</tr>";
+      var sub = "<tr><th>Measure</th><th>2025</th><th>2026</th>" + deltaHead() + "</tr>";
       var bodyR = rows.map(function (row) {
         var p = region(id).prior, h = region(id).head;
         return "<tr><th scope='row'>" + escapeHtml(row.lab) + "</th><td>" + escapeHtml(row.val(p)) +
@@ -382,7 +382,7 @@
     ];
     // Tidy renewable sentence when "about the same"
     items[1] = "Renewable share is " + pct(A.head.ren) + " in " + A.name + " (" + shareWords(A.prior.ren, A.head.ren, true, true) +
-      " on the earlier year) and " + pct(B.head.ren) + " in " + B.name + " (" + shareWords(B.prior.ren, B.head.ren, true, true) + ").";
+      " on 2025) and " + pct(B.head.ren) + " in " + B.name + " (" + shareWords(B.prior.ren, B.head.ren, true, true) + ").";
     $("findings-list").innerHTML = items.map(function (t) { return "<li>" + escapeHtml(t) + "</li>"; }).join("");
     $("business-text").textContent =
       "The grid is usually cleanest in the middle of the day, when solar output is highest, and dirtiest in the early morning or evening. " +
@@ -448,21 +448,21 @@
     });
     var traces = [
       {
-        type: "scatter", x: CAL, y: priorY, name: "Earlier year, December 2024 to November 2025",
+        type: "scatter", x: CAL, y: priorY, name: "2025",
         mode: "lines", line: { color: PRIOR_COL, width: 2, dash: "dot" },
         customdata: priorLabs,
-        hovertemplate: "%{customdata}: %{y:.2f} " + UNIT + "<extra>Earlier year</extra>"
+        hovertemplate: "%{customdata}: %{y:.2f} " + UNIT + "<extra>2025</extra>"
       },
       {
-        type: "scatter", x: CAL, y: headY, name: "Headline year, December 2025 to November 2026",
+        type: "scatter", x: CAL, y: headY, name: "2026",
         mode: "lines", line: { color: col, width: 2.8 },
         customdata: headLabs,
-        hovertemplate: "%{customdata}: %{y:.2f} " + UNIT + "<extra>Headline year</extra>"
+        hovertemplate: "%{customdata}: %{y:.2f} " + UNIT + "<extra>2026</extra>"
       }
     ];
     var ext = seriesExtrema(CAL, headY);
-    traces.push(mark(ext.xlo, ext.ylo, "Cleanest month", ext.xlo + " of the headline year: " + num(ext.ylo) + " " + UNIT, TEAL));
-    traces.push(mark(ext.xhi, ext.yhi, "Dirtiest month", ext.xhi + " of the headline year: " + num(ext.yhi) + " " + UNIT, NAVY));
+    traces.push(mark(ext.xlo, ext.ylo, "Cleanest month", ext.xlo + " of 2026: " + num(ext.ylo) + " " + UNIT, TEAL));
+    traces.push(mark(ext.xhi, ext.yhi, "Dirtiest month", ext.xhi + " of 2026: " + num(ext.yhi) + " " + UNIT, NAVY));
     var shapes = [];
     var sel = selectedMonth();
     if (sel) {
@@ -631,14 +631,14 @@
       dottedName = otherM ? otherM.long : null;
     } else if (state.mode === "prior") {
       solid = profYear.prior;
-      solidName = "Earlier year, December 2024 to November 2025";
+      solidName = "2025";
       dotted = state.compare ? profYear.head : [];
-      dottedName = "Headline year, December 2025 to November 2026";
+      dottedName = "2026";
     } else {
       solid = profYear.head;
-      solidName = "Headline year, December 2025 to November 2026";
+      solidName = "2026";
       dotted = state.compare ? profYear.prior : [];
-      dottedName = "Earlier year, December 2024 to November 2025";
+      dottedName = "2025";
     }
     yAll = yAll.concat(solid, dotted);
     if (dottedName && dotted.length) {
@@ -815,21 +815,21 @@
       var other = state.compare ? partnerKey(sel.key) : null;
       dottedLabel = other ? C.months.find(function (m) { return m.key === other; }).long : null;
     } else if (state.mode === "prior") {
-      solidLabel = "Earlier year, December 2024 to November 2025";
-      dottedLabel = state.compare ? "Headline year, December 2025 to November 2026" : null;
+      solidLabel = "2025";
+      dottedLabel = state.compare ? "2026" : null;
     } else {
-      solidLabel = "Headline year, December 2025 to November 2026";
-      dottedLabel = state.compare ? "Earlier year, December 2024 to November 2025" : null;
+      solidLabel = "2026";
+      dottedLabel = state.compare ? "2025" : null;
     }
     var items = [];
     if (dottedLabel) items.push({ label: dottedLabel, kind: "dash", colour: PRIOR_COL });
-    items.push({ label: solidLabel + " (" + region(state.a).name + ")", kind: "line", colour: NAVY });
-    items.push({ label: solidLabel + " (" + region(state.b).name + ")", kind: "line", colour: TEAL });
+    items.push({ label: solidLabel, kind: "line", colour: NAVY });
+    items.push({ label: solidLabel, kind: "line", colour: TEAL });
     $("leg-prof").innerHTML = htmlLegend(items);
     $("leg-month").innerHTML = htmlLegend([
-      { label: "Earlier year, December 2024 to November 2025", kind: "dash", colour: PRIOR_COL },
-      { label: "Headline year, December 2025 to November 2026 (" + region(state.a).name + ")", kind: "line", colour: NAVY },
-      { label: "Headline year, December 2025 to November 2026 (" + region(state.b).name + ")", kind: "line", colour: TEAL }
+      { label: "2025", kind: "dash", colour: PRIOR_COL },
+      { label: "2026", kind: "line", colour: NAVY },
+      { label: "2026", kind: "line", colour: TEAL }
     ]);
     $("leg-heat").innerHTML = scaleLegend();
     $("leg-month-hour").innerHTML = scaleLegend();
@@ -847,13 +847,13 @@
       $("sub-month-hour").textContent = "Each cell is one hour of one day in " + sel.long + ". Intensity in t CO2e per MWh.";
     } else if (state.mode === "prior") {
       $("title-prof").textContent = "Midday is the cleanest hour";
-      $("sub-prof").textContent = "Earlier year, December 2024 to November 2025" + (state.compare ? ", compared with the headline year" : "") + ". Intensity in t CO2e per MWh.";
+      $("sub-prof").textContent = "2025" + (state.compare ? ", compared with 2026" : "") + ". Intensity in t CO2e per MWh.";
       $("ex-month-hour").hidden = true;
     } else if (state.mode === "head") {
-      $("sub-prof").textContent = "Headline year, December 2025 to November 2026" + (state.compare ? ", compared with the earlier year" : "") + ". Intensity in t CO2e per MWh.";
+      $("sub-prof").textContent = "2026" + (state.compare ? ", compared with 2025" : "") + ". Intensity in t CO2e per MWh.";
       $("ex-month-hour").hidden = true;
     } else {
-      $("sub-prof").textContent = "Headline year, December 2025 to November 2026, compared with the earlier year. Intensity in t CO2e per MWh.";
+      $("sub-prof").textContent = "2026, compared with 2025. Intensity in t CO2e per MWh.";
       $("ex-month-hour").hidden = true;
     }
     var winter = ["Jun", "Jul", "Aug"];
