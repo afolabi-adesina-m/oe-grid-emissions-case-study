@@ -58,6 +58,44 @@
     if (h === 12) return "12 pm";
     return h < 12 ? h + " am" : (h - 12) + " pm";
   }
+  // Clock time with half hours, for South Australia (market time is Australian Eastern Standard Time, South Australian clocks are 30 minutes behind or ahead).
+  function hsHalf(x) {
+    x = ((x % 24) + 24) % 24;
+    var h = Math.floor(x), half = x - h >= 0.5;
+    if (!half) return hs(h);
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ":30 " + (h < 12 ? "am" : "pm");
+  }
+  // Local clock reading of a market time hour. Market time is Australian Eastern Standard Time for every
+  // National Electricity Market region (Australian Western Standard Time for Western Australia), with no daylight saving.
+  function clockShort(id, h) {
+    if (id === "NSW1" || id === "VIC1" || id === "TAS1") return hs((h + 1) % 24) + " on clocks in daylight saving";
+    if (id === "SA1") return hsHalf(h - 0.5) + " or " + hsHalf(h + 0.5) + " on clocks";
+    return "same on local clocks";
+  }
+  function clockSentence(id, h) {
+    var who = { NSW1: "New South Wales", VIC1: "Victorian", TAS1: "Tasmanian", SA1: "South Australian", QLD1: "Queensland", WEM: "Western Australian" }[id];
+    if (id === "NSW1" || id === "VIC1" || id === "TAS1")
+      return "This is market time. On " + who + " clocks it is " + hs((h + 1) % 24) + " during daylight saving (early October to early April) and " + hs(h) + " for the rest of the year.";
+    if (id === "SA1")
+      return "This is market time. On South Australian clocks it is " + hsHalf(h + 0.5) + " during daylight saving (early October to early April) and " + hsHalf(h - 0.5) + " for the rest of the year.";
+    return "This is market time, which matches " + who + " clocks all year.";
+  }
+  // Change in intensity. When both years are below 0.05 t CO2e/MWh a percentage exaggerates a tiny change, so the actual change is shown.
+  function intensityChange(p, h) {
+    var d = h - p, rel = p ? d / p * 100 : 0;
+    var small = Math.abs(p) < 0.05 && Math.abs(h) < 0.05;
+    var down = d < 0;
+    if (small) {
+      var a = Math.abs(d);
+      if (a < 0.0005) return { short: "no change", phrase: "about the same as in 2025, which was " + num(p) + " " + UNIT, down: false, same: true };
+      var txt = a.toFixed(3) + " " + UNIT;
+      return { short: (down ? "▼ " : "▲ ") + txt, phrase: (down ? "Down " : "Up ") + txt + " on 2025, which was " + num(p) + " " + UNIT, down: down, same: false };
+    }
+    var r = Math.abs(rel).toFixed(1);
+    if (Number(r) === 0) return { short: "no change", phrase: "about the same as in 2025, which was " + num(p) + " " + UNIT, down: false, same: true };
+    return { short: (down ? "▼ " : "▲ ") + r + "%", phrase: r + "% " + (down ? "lower" : "higher") + " than 2025, which was " + num(p) + " " + UNIT, down: down, same: false };
+  }
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
@@ -242,7 +280,7 @@
 
   function kpiCard(label, value, unit, tip, tipId) {
     var unitHtml = unit
-      ? '<div class="u">' + escapeHtml(unit) + "</div>"
+      ? '<div class="u' + (unit.length > 14 ? " u-wrap" : "") + '">' + escapeHtml(unit) + "</div>"
       : '<div class="u u-empty">&nbsp;</div>';
     return '<div class="kpi has-tip" tabindex="0" role="group" aria-describedby="' + tipId + '">' +
       '<div class="kl">' + escapeHtml(label) + ' <span class="info" aria-hidden="true">i</span></div>' +
@@ -252,20 +290,18 @@
 
   function kpisFor(id, slot) {
     var h = region(id).head, p = region(id).prior;
-    var di = h.intensity / p.intensity - 1;
-    var direction = di < 0 ? "lower" : "higher";
     var cards = [
       kpiCard("Average intensity", num(h.intensity), UNIT,
-        Math.round(Math.abs(di) * 100) + "% " + direction + " than 2025, which was " + num(p.intensity) + " " + UNIT + ".",
+        cap(intensityChange(p.intensity, h.intensity).phrase) + ".",
         "tip-" + slot + "-intensity"),
       kpiCard("Renewable share", pct(h.ren), "",
         shareWords(p.ren, h.ren, true, true) + " on 2025, which was " + pct(p.ren) + ".",
         "tip-" + slot + "-renewable"),
-      kpiCard("Cleanest hour", hs(h.clean_h), "",
-        hourTip("cleanest", h.clean_h, h.clean_i, p.clean_h, p.clean_i),
+      kpiCard("Cleanest hour", hs(h.clean_h), "market time; " + clockShort(id, h.clean_h),
+        hourTip("cleanest", h.clean_h, h.clean_i, p.clean_h, p.clean_i) + " " + clockSentence(id, h.clean_h),
         "tip-" + slot + "-clean"),
-      kpiCard("Dirtiest hour", hs(h.dirty_h), "",
-        hourTip("dirtiest", h.dirty_h, h.dirty_i, p.dirty_h, p.dirty_i),
+      kpiCard("Dirtiest hour", hs(h.dirty_h), "market time; " + clockShort(id, h.dirty_h),
+        hourTip("dirtiest", h.dirty_h, h.dirty_i, p.dirty_h, p.dirty_i) + " " + clockSentence(id, h.dirty_h),
         "tip-" + slot + "-dirty"),
       kpiCard("Avoided per MWh", num(h.saving), "t CO2e",
         "Tonnes of carbon dioxide equivalent avoided when 1 MWh of use moves from the dirtiest hour to the cleanest hour. In 2025 it was " + num(p.saving) + " t CO2e.",
@@ -299,10 +335,15 @@
   function deltaPct(a, b, betterDown) {
     if (!a) return { text: "n/a", kind: "same" };
     var x = b / a - 1;
-    if (Math.abs(x) * 100 < 0.5) return { text: "same", kind: "same" };
+    if (Math.abs(x) * 100 < 0.05) return { text: "same", kind: "same" };
     var down = x < 0;
     var kind = (down === betterDown) ? "better" : "worse";
-    return { text: (down ? "▼ " : "▲ ") + Math.round(Math.abs(x) * 100) + "%", kind: kind };
+    return { text: (down ? "▼ " : "▲ ") + (Math.abs(x) * 100).toFixed(1) + "%", kind: kind };
+  }
+  function deltaIntensity(a, b) {
+    var c = intensityChange(a, b);
+    if (c.same) return { text: "same", kind: "same" };
+    return { text: c.short, kind: c.down ? "better" : "worse" };
   }
 
   function deltaHour(a, b) {
@@ -328,7 +369,7 @@
   function renderTable() {
     var ids = [state.a, state.b];
     var rows = [
-      { lab: "Average intensity", val: function (s) { return num(s.intensity); }, chg: function (p, h) { return deltaPct(p.intensity, h.intensity, true); } },
+      { lab: "Average intensity", val: function (s) { return num(s.intensity); }, chg: function (p, h) { return deltaIntensity(p.intensity, h.intensity); } },
       { lab: "Renewable share", val: function (s) { return pct(s.ren, 1); }, chg: function (p, h) { return deltaShare(p.ren, h.ren, true); } },
       { lab: "Coal share", val: function (s) { return pct(s.coal, 1); }, chg: function (p, h) { return deltaShare(p.coal, h.coal, false); } },
       { lab: "Cleanest hour", val: function (s) { return hs(s.clean_h); }, chg: function (p, h) { return deltaHour(p.clean_h, h.clean_h); } },
@@ -377,7 +418,8 @@
         " and " + directionClause(B.name, "", B.prior.intensity, B.head.intensity, "", true) + ".",
       "Renewable share " + shareWords(A.prior.ren, A.head.ren, true, true) + " to " + pct(A.head.ren) + " in " + A.name +
         " and " + shareWords(B.prior.ren, B.head.ren, true, true) + " to " + pct(B.head.ren) + " in " + B.name + ".",
-      "The cleanest hour is " + hs(A.head.clean_h) + " in " + A.name + " and " + hs(B.head.clean_h) + " in " + B.name + ".",
+      "The cleanest hour, in market time, is " + hs(A.head.clean_h) + " in " + A.name + " (" + clockShort(state.a, A.head.clean_h) + ") and " +
+        hs(B.head.clean_h) + " in " + B.name + " (" + clockShort(state.b, B.head.clean_h) + ").",
       "Shifting 1 MWh avoids " + num(A.head.saving) + " t CO2e in " + A.name + " and " + num(B.head.saving) + " in " + B.name + "."
     ];
     // Tidy renewable sentence when "about the same"
@@ -1057,12 +1099,22 @@
     var prof = region(whyState.region).profileYear.head;
     var kwh = whyState.kwh;
     var valid = isFinite(kwh) && kwh > 0;
-    var totalD = 0, totalT = 0, rows = "", cards = "";
+    var totalD = 0, totalT = 0, totalClean = 0, rows = "", cards = "";
+    // the cleanest hour of the average 2026 day for this region (market time)
+    var cleanH = 0;
+    for (var ch = 1; ch < 24; ch++) if (prof[ch] < prof[cleanH]) cleanH = ch;
+    var cleanInTarget = true, peakI = null, targetI = null;
     s.seasons.forEach(function (se) {
       var hiI = whyWeighted(se.peak_weights, prof), loI = whyWeighted(se.target_weights, prof);
       var dollars = valid ? kwh * se.weekdays * se.saving_c_per_kwh / 100 : 0;
       var tonnes = valid ? kwh * se.weekdays * (hiI - loI) / 1000 : 0;
       totalD += dollars; totalT += tonnes;
+      if (valid && se.saving_c_per_kwh > 0) {
+        // the same kWh moved out of the peak window into the cleanest hour instead
+        totalClean += kwh * se.weekdays * (hiI - prof[cleanH]) / 1000;
+        if (!(se.target_weights[cleanH] > 0)) cleanInTarget = false;
+        if (peakI === null) { peakI = hiI; targetI = loI; }
+      }
       var peakB = se.bands[0], lowB = se.bands[se.bands.length - 1];
       var bandRows = se.bands.map(function (b) {
         return "<tr><td>" + escapeHtml(b.label) + "</td><td>" + escapeHtml(b.windows_weekdays.join(" and ")) + '</td><td class="n">' + whyC(b.rate_inc_gst_c) + "</td></tr>";
@@ -1084,6 +1136,17 @@
     else if (Math.abs(totalT) < 0.005) carbonWord = "Emissions are about the same in either window.";
     else if (totalT > 0) carbonWord = "Moving the load also lowers emissions by about " + tAbs.toFixed(2) + " tonnes of carbon dioxide equivalent (t CO2e) a year.";
     else carbonWord = "The cheaper window is dirtier: moving the load raises emissions by about " + tAbs.toFixed(2) + " t CO2e a year. The cheapest window is not always the cleanest.";
+    // Explain a small emissions change, and show what moving the same use into the cleanest hour would do.
+    if (valid && totalD > 0 && peakI !== null && totalClean - totalT >= 0.01) {
+      var night = lead.target_weights[2] > 0;
+      var why = night && cleanInTarget ? ": it includes overnight hours, when the grid is dirtier, as well as the clean middle of the day."
+        : night ? ": it covers overnight hours, when the grid is dirtier." : ".";
+      carbonWord += " The " + lead.target_label.toLowerCase() + " window averages " + num(targetI) + " " + UNIT +
+        ", against " + num(peakI) + " in the " + lead.peak_label.toLowerCase() + " window" + why +
+        " Moving the same " + kwh.toLocaleString("en-AU") + " kWh into the cleanest hour of the day (" + hs(cleanH) + " market time) would lower emissions by about " +
+        totalClean.toFixed(2) + " t CO2e a year" +
+        (cleanInTarget ? ", for the same bill saving, because that hour is inside the " + lead.target_label.toLowerCase() + " window." : ".");
+    }
     var gstLine = s.gst_published === "inclusive"
       ? "All rates on this page include GST. This source publishes its rates including GST."
       : "All rates on this page include GST. This retailer publishes its rates excluding GST, so each published rate has been multiplied by 1.10. The published supply charge is " + whyC(s.supply_published_c_day) + " c per day excluding GST.";
@@ -1156,10 +1219,10 @@
   function renderOvCards() {
     var html = C.regions.map(function (id) {
       var r = region(id), h = r.head, p = r.prior;
-      var chg = (h.intensity - p.intensity) / p.intensity * 100;
+      var chg = intensityChange(p.intensity, h.intensity).short;
       return '<div class="rcard" style="border-top-color:' + REG_COL[id] + '"><h3>' + escapeHtml(SHORT[id]) + "</h3>" +
         '<div class="rc-big">' + num(h.intensity) + '<span class="rc-unit"> t CO2e/MWh</span></div>' +
-        '<div class="rc-row"><span>Change from 2025 to 2026</span><strong>' + signed(chg, 1) + "</strong></div>" +
+        '<div class="rc-row"><span>Change from 2025 to 2026</span><strong>' + escapeHtml(chg) + "</strong></div>" +
         '<div class="rc-row"><span>Renewable share, 2026</span><strong>' + (h.ren * 100).toFixed(0) + "%</strong></div>" +
         '<div class="rc-row"><span>Cleanest hour</span><strong>' + hs(h.clean_h) + " (" + num(h.clean_i) + ")</strong></div>" +
         '<div class="rc-row"><span>Dirtiest hour</span><strong>' + hs(h.dirty_h) + " (" + num(h.dirty_i) + ")</strong></div>" +
@@ -1317,8 +1380,8 @@
     $("tm-spread-leg").innerHTML = regionLegend();
     var widest = C.regions.slice().sort(function (a, b) { return meanBy[b] - meanBy[a]; })[0];
     $("tm-spread-title").textContent = SHORT[widest] + " has the widest average gap between the cleanest and dirtiest hour";
-    $("tm-lead").textContent = "Grid emissions intensity changes through the day and through the year. The largest monthly gap in 2026 was " + num(best.v) + " " + UNIT +
-      " in " + SHORT[best.id] + " in " + best.m.long + ". These charts use 2026 data for each region.";
+    $("tm-lead").textContent = "Grid emissions intensity changes through the day and through the year. The largest gap in any single month of the 2026 period (December 2025 to November 2026) was " + num(best.v) + " " + UNIT +
+      ", in " + SHORT[best.id] + " in " + best.m.long + ". These charts use 2026 data for each region.";
 
     var order = C.regions.slice().sort(function (a, b) { return region(b).aboveShare - region(a).aboveShare; });
     var names = order.map(function (id) { return SHORT[id]; });
@@ -1384,7 +1447,7 @@
     var exN = 0;
     Object.keys(ex).forEach(function (k) { exN += ex[k]; });
     var limits = [
-      "Time zone: the hours on this page are market time, which is Australian Eastern Standard Time with no daylight saving (Australian Western Standard Time for Western Australia). Retail rate windows follow the local clock, which is one hour ahead during daylight saving in New South Wales, Victoria, South Australia and Tasmania. The emissions part of each estimate does not adjust for that.",
+      "Time zone: the hours on this page are market time, which is Australian Eastern Standard Time with no daylight saving (Australian Western Standard Time for Western Australia). Local clocks differ: during daylight saving (early October to early April) clocks in New South Wales, Victoria and Tasmania read one hour later than market time, and South Australian clocks read 30 minutes later. For the rest of the year South Australian clocks read 30 minutes earlier. Queensland and Western Australian clocks match market time all year. The cards on the Comparison tab show the clock time for each region. Retail rate windows follow the local clock, and the emissions part of each estimate does not adjust for that.",
       "Public holidays are not modelled. Every weekday is treated as a working weekday, and weekdays are counted as days times 5 over 7.",
       "Each region uses one reference network: Ausgrid for New South Wales, Energex for South East Queensland, CitiPower for Victoria and SA Power Networks for South Australia. Rates in other network areas differ.",
       "Tasmania and Western Australia use one regulated tariff each, because no Consumer Data Right retailer plans are published for them.",

@@ -23,6 +23,8 @@ body{margin:0;background:var(--light);color:var(--navy);font-family:Arial,Helvet
 .kv{font-size:28px;font-weight:bold;line-height:1.15;margin:10px 0 4px;white-space:nowrap}
 .u{display:block;font-size:12px;font-weight:normal;color:var(--grey);min-height:16px;white-space:nowrap}
 .u-empty{visibility:hidden}
+.u-wrap{white-space:normal;line-height:1.3}
+.kpi{min-width:0}
 .has-tip{position:relative;display:inline-flex;align-items:center;cursor:default;outline:none}
 .ex-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 2px}
 .ex-title h2,.ex-title .block-title{margin:0}
