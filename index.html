@@ -16,7 +16,11 @@
   <a href="#timing" data-tab="timing">Timing matters</a>
   <a href="#interval" data-tab="interval">Why interval data</a>
   <a href="#method" data-tab="method">Data and method</a>
-  <button type="button" class="print-btn" id="print-btn">Print or save as PDF</button>
+  <div class="dl-group" role="group" aria-label="Download this tab">
+    <span class="dl-label">Download this tab</span>
+    <button type="button" class="print-btn" id="print-btn" title="Opens the print window. Choose Save as PDF as the printer.">PDF</button>
+    <button type="button" class="print-btn" id="pptx-btn" title="Builds a PowerPoint file of this tab in your browser.">PowerPoint</button>
+  </div>
 </nav>
 <main class="page">
 <div class="tabpanel" id="tab-overview" data-tab="overview" role="region" aria-label="Overview">
@@ -40,11 +44,11 @@
   <div id="ov-bars" class="single"></div>
 </section>
 <section class="exhibit" id="ov-prof-block">
-  <div class="ex-head"><div class="ex-title"><h2>The average day in each region</h2>
+  <div class="ex-head"><div class="ex-title"><h2>Emissions intensity through the day</h2>
       <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ov-prof"><span class="info" aria-hidden="true">i</span>
-      <span class="tip" id="tip-ov-prof" role="tooltip">Each point is the average intensity for that clock hour across the year. All six charts use the same vertical scale. The teal circle marks the cleanest hour in 2026. Times are market time, which has no daylight saving.</span></span>
+      <span class="tip" id="tip-ov-prof" role="tooltip">Each point is the average intensity for that clock hour across the year. The coloured line is 2026 and the grey line is 2025. All six charts use the same vertical scale. The teal circle marks the cleanest hour in 2026. Times are market time, which has no daylight saving.</span></span>
     </div>
-    <p class="sub">Average intensity by hour of day, t CO2e per MWh.</p>
+    <p class="sub">Average intensity for each hour of the day in 2026 and 2025, t CO2e per MWh.</p>
   </div>
   <div class="legend" id="ov-prof-leg" aria-hidden="true"></div>
   <div class="small-multiples" id="ov-prof"></div>
@@ -60,11 +64,11 @@
   <div id="ov-month" class="single"></div>
 </section>
 <section class="exhibit" id="ov-mix-block">
-  <div class="ex-head"><div class="ex-title"><h2>Fuel mix in each region</h2>
+  <div class="ex-head"><div class="ex-title"><h2>Energy mix in each region</h2>
       <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ov-mix"><span class="info" aria-hidden="true">i</span>
-      <span class="tip" id="tip-ov-mix" role="tooltip">Each bar adds up to 100% of generation in 2026. Shares are weighted by the generation in each month. Battery discharging is included in generation.</span></span>
+      <span class="tip" id="tip-ov-mix" role="tooltip">Each bar adds up to 100% of generation in the year. For each region the upper bar is 2026 (1 December 2025 to 30 November 2026) and the lower bar is 2025 (3 December 2024 to 30 November 2025). Shares are weighted by the generation in each month. Battery discharging is included in generation.</span></span>
     </div>
-    <p class="sub">Share of generation in 2026.</p>
+    <p class="sub">Share of generation by energy source, 2026 and 2025.</p>
   </div>
   <div class="legend" id="ov-mix-leg" aria-hidden="true"></div>
   <div id="ov-mix" class="single"></div>

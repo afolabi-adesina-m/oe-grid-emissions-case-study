@@ -1578,7 +1578,7 @@
         yaxis: { range: [0, mx * 1.08], nticks: 4 }
       }));
     });
-    $("ov-prof-leg").innerHTML = htmlLegend([{ label: "2026", colour: NAVY, kind: "dash" }, { label: "2025", colour: PRIOR_COL, kind: "dash" }]);
+    $("ov-prof-leg").innerHTML = htmlLegend([{ label: "2026 (colour of each region)", colour: NAVY, kind: "line" }, { label: "2025", colour: PRIOR_COL, kind: "line" }]);
   }
 
   function regionLegend() {
@@ -1609,21 +1609,36 @@
 
   function renderOvMix() {
     var order = sortedRegions("head");
-    var names = order.map(function (id) { return SHORT[id]; });
-    var hm = head12Months();
-    var traces = C.fuels.map(function (f, fi) {
-      var ys = order.map(function (id) {
-        var g = 0, w = 0;
-        hm.forEach(function (m) { var row = region(id).monthly[m.key]; if (row) { g += row.gen; w += row.gen * row.fuels[fi]; } });
-        return g ? w / g : 0;
+    var periods = [{ kind: "head", label: "2026" }, { kind: "prior", label: "2025" }];
+    // One plain category per bar, with an empty spacer row between regions so each 2026 and 2025 pair reads as a group.
+    var keys = [], cd = [], tickt = [];
+    order.forEach(function (id, ri) {
+      if (ri) { keys.push("gap " + ri); cd.push(""); tickt.push(""); }
+      periods.forEach(function (p) {
+        keys.push(id + " " + p.label); cd.push(SHORT[id] + ", " + p.label);
+        tickt.push(p.kind === "head" ? "<b>" + SHORT[id] + "</b>  2026" : "2025");
       });
-      return { type: "bar", orientation: "h", name: f.label, y: names, x: ys, marker: { color: f.colour },
-        hovertemplate: "%{y}<br>" + f.label + ": %{x:.1f}% of generation<extra></extra>" };
     });
-    plot("ov-mix", traces, baseLayout(340, {
-      barmode: "stack", margin: { l: 120, r: 10, t: 8, b: 40 },
-      xaxis: { title: "% of generation, 2026", range: [0, 100], showgrid: true, gridcolor: GRID },
-      yaxis: { autorange: "reversed", gridcolor: "white", nticks: 6 }
+    var traces = C.fuels.map(function (f, fi) {
+      var xs = [];
+      order.forEach(function (id, ri) {
+        if (ri) xs.push(null);
+        periods.forEach(function (p) {
+          var g = 0, w = 0;
+          C.months.filter(function (m) { return m.yearKind === p.kind; }).forEach(function (m) {
+            var row = region(id).monthly[m.key];
+            if (row) { g += row.gen; w += row.gen * row.fuels[fi]; }
+          });
+          xs.push(g ? w / g : 0);
+        });
+      });
+      return { type: "bar", orientation: "h", name: f.label, y: keys, x: xs, customdata: cd, marker: { color: f.colour },
+        hovertemplate: "%{customdata}<br>" + f.label + ": %{x:.1f}% of generation<extra></extra>" };
+    });
+    plot("ov-mix", traces, baseLayout(520, {
+      barmode: "stack", bargap: 0.2, margin: { l: 170, r: 10, t: 8, b: 40 },
+      xaxis: { title: { text: "% of generation" }, range: [0, 100], showgrid: true, gridcolor: GRID },
+      yaxis: { autorange: "reversed", type: "category", tickmode: "array", tickvals: keys, ticktext: tickt, gridcolor: "white", tickfont: { color: NAVY, size: 11 } }
     }));
     $("ov-mix-leg").innerHTML = htmlLegend(C.fuels.map(function (f) { return { label: f.label, colour: f.colour }; }));
   }
@@ -1696,6 +1711,241 @@
     });
     window.addEventListener("beforeprint", function () { if (!document.documentElement.classList.contains("printing")) setPrinting(true); });
     window.addEventListener("afterprint", function () { setPrinting(false); });
+    var pb = $("pptx-btn");
+    if (pb) pb.addEventListener("click", function () {
+      var label = pb.textContent;
+      pb.disabled = true; pb.textContent = "Building the file";
+      loadPptx().then(buildPptx).catch(function () {
+        window.alert("The PowerPoint file could not be built in this browser. The PDF option still works.");
+      }).then(function () { pb.disabled = false; pb.textContent = label; });
+    });
+  }
+
+  /* ---------- PowerPoint export of the open tab, built in the browser ---------- */
+  // The library (assets/pptxgen.bundle.js, PptxGenJS 4.0.1, MIT licence) is stored with the page and loaded
+  // only when the button is pressed. Nothing is sent anywhere.
+  function loadPptx() {
+    return new Promise(function (res, rej) {
+      if (window.PptxGenJS) return res();
+      var sc = document.createElement("script");
+      sc.src = "assets/pptxgen.bundle.js";
+      sc.onload = function () { window.PptxGenJS ? res() : rej(new Error("missing")); };
+      sc.onerror = function () { rej(new Error("load")); };
+      document.head.appendChild(sc);
+    });
+  }
+  function shown(el) { return !!(el && el.getClientRects().length); }
+  function txt(el) { return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; }
+  var PX = { W: 13.333, H: 7.5, L: 0.5, CW: 12.333 };
+  var FONT_P = "Arial";
+  var TAB_NAMES = { overview: "Overview", comparison: "Comparison", timing: "Timing matters", interval: "Why interval data", method: "Data and method" };
+
+  function slideHead(pptx, slide, title, sub, legend) {
+    slide.background = { color: "FFFFFF" };
+    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: PX.W, h: 0.12, fill: { color: "0B2545" }, line: { color: "0B2545" } });
+    title = title || "";
+    slide.addText(title, { x: PX.L, y: 0.3, w: PX.CW, h: 0.6, fontFace: FONT_P, fontSize: title.length > 70 ? 18 : title.length > 55 ? 20 : 24, bold: true, color: "0B2545", valign: "middle" });
+    slide.addShape(pptx.ShapeType.rect, { x: PX.L, y: 0.95, w: 1.2, h: 0.06, fill: { color: "13A89E" }, line: { color: "13A89E" } });
+    var y = 1.08;
+    if (sub) {
+      // About 160 characters fit on one line at 12 point across the slide.
+      var sh = Math.ceil(sub.length / 160) * 0.21 + 0.08;
+      slide.addText(sub, { x: PX.L, y: y, w: PX.CW, h: sh, fontFace: FONT_P, fontSize: 12, color: "5B6B7F", valign: "top" }); y += sh;
+    }
+    if (legend) { slide.addText(legend, { x: PX.L, y: y, w: PX.CW, h: 0.3, fontFace: FONT_P, fontSize: 10, color: "5B6B7F", valign: "top" }); y += 0.3; }
+    slide.addText("Source: Open Electricity (openelectricity.org.au), retrieved December 2026, CC BY-NC 4.0. Sheridan College research for the CAAI Lab and CarbonSuite.",
+      { x: PX.L, y: 7.05, w: PX.CW, h: 0.3, fontFace: FONT_P, fontSize: 8, color: "5B6B7F" });
+    return y + 0.1;
+  }
+
+  function chartLabel(el) {
+    var col = el.closest(".col, .sm");
+    if (!col) return "";
+    var h = col.querySelector(".region, .sm-title strong");
+    return txt(h);
+  }
+
+  function tableRows(table) {
+    return Array.prototype.map.call(table.rows, function (tr, ri) {
+      var headRow = tr.parentNode.tagName === "THEAD";
+      return Array.prototype.map.call(tr.cells, function (c) {
+        var o = { fontFace: FONT_P, fontSize: 10, color: headRow ? "FFFFFF" : "0B2545", bold: headRow || c.tagName === "TH", valign: "middle" };
+        if (headRow) o.fill = { color: "0B2545" };
+        else if (ri % 2 === 0) o.fill = { color: "F3F6F9" };
+        if (c.colSpan > 1) o.colspan = c.colSpan;
+        if (c.rowSpan > 1) o.rowspan = c.rowSpan;
+        var t = c.cloneNode(true);
+        Array.prototype.forEach.call(t.querySelectorAll(".tip, .info"), function (x) { x.remove(); });
+        return { text: txt(t), options: o };
+      });
+    });
+  }
+
+  function addTable(pptx, title, sub, rows, colCount) {
+    var head = rows.filter(function (r) { return r[0] && r[0].options.fill && r[0].options.fill.color === "0B2545"; }).length || 1;
+    var body = rows.slice(head);
+    // Estimate the height of each row from its longest cell so a long table splits across slides instead of running off the page.
+    var charsPerCol = (PX.CW / colCount) * 12;
+    function rowH(r) { return r.reduce(function (m, c) { return Math.max(m, Math.ceil((c.text.length || 1) / (charsPerCol * (c.options.colspan || 1))) * 0.19 + 0.12); }, 0.3); }
+    var headH = rows.slice(0, head).reduce(function (a, r) { return a + rowH(r); }, 0);
+    var pages = [], cur = [], used = 0, room = 0;
+    body.forEach(function (r) {
+      var h = rowH(r);
+      room = 4.95 - headH;  // space below the title and subtitle, above the footer
+      if (cur.length && used + h > room) { pages.push(cur); cur = []; used = 0; }
+      cur.push(r); used += h;
+    });
+    pages.push(cur);
+    pages.forEach(function (pg, k) {
+      var slide = pptx.addSlide();
+      var y = slideHead(pptx, slide, title + (k ? " (continued)" : ""), k ? "" : sub, "");
+      slide.addTable(rows.slice(0, head).concat(pg),
+        { x: PX.L, y: y, w: PX.CW, colW: Array(colCount).fill(PX.CW / colCount), border: { type: "solid", pt: 0.5, color: "D5DCE4" }, autoPage: false });
+    });
+  }
+
+  function addTextSlides(pptx, title, sub, items) {
+    var chunks = [], cur = [], len = 0;
+    items.forEach(function (it) {
+      if (len + it.text.length > 1500 && cur.length) { chunks.push(cur); cur = []; len = 0; }
+      cur.push(it); len += it.text.length;
+    });
+    if (cur.length) chunks.push(cur);
+    chunks.forEach(function (ch, k) {
+      var slide = pptx.addSlide();
+      var y = slideHead(pptx, slide, title + (k ? " (continued)" : ""), k ? "" : sub, "");
+      slide.addText(ch.map(function (it) {
+        return { text: it.text, options: { bullet: it.bullet ? (it.num ? { type: "number" } : true) : false, breakLine: true, paraSpaceAfter: 8 } };
+      }), { x: PX.L, y: y, w: PX.CW, h: 6.9 - y, fontFace: FONT_P, fontSize: 15, color: "0B2545", valign: "top" });
+    });
+  }
+
+  function cardsTable(host) {
+    var cards = host.querySelectorAll(".rcard");
+    if (!cards.length) return null;
+    var hdr = ["Region", "Average intensity (t CO2e/MWh)"].concat(Array.prototype.map.call(cards[0].querySelectorAll(".rc-row span"), txt));
+    var rows = [hdr.map(function (h) { return { text: h, options: { fontFace: FONT_P, fontSize: 10, bold: true, color: "FFFFFF", fill: { color: "0B2545" } } }; })];
+    Array.prototype.forEach.call(cards, function (c, i) {
+      var big = c.querySelector(".rc-big").cloneNode(true);
+      Array.prototype.forEach.call(big.querySelectorAll(".rc-unit"), function (x) { x.remove(); });
+      var cells = [txt(c.querySelector("h3")), txt(big)].concat(Array.prototype.map.call(c.querySelectorAll(".rc-row strong"), txt));
+      rows.push(cells.map(function (t, j) { return { text: t, options: { fontFace: FONT_P, fontSize: 11, bold: j === 0, color: "0B2545", fill: i % 2 ? { color: "FFFFFF" } : { color: "F3F6F9" } } }; }));
+    });
+    return rows;
+  }
+
+  function kpiTable(host) {
+    var cols = host.querySelectorAll(".col");
+    if (!cols.length) return null;
+    var names = Array.prototype.map.call(cols, function (c) { return txt(c.querySelector(".region")); });
+    var hdr = ["Measure"].concat(names);
+    var rows = [hdr.map(function (h) { return { text: h, options: { fontFace: FONT_P, fontSize: 11, bold: true, color: "FFFFFF", fill: { color: "0B2545" } } }; })];
+    var kpis = Array.prototype.map.call(cols, function (c) { return c.querySelectorAll(".kpi"); });
+    for (var i = 0; i < kpis[0].length; i++) {
+      var kl = kpis[0][i].querySelector(".kl").cloneNode(true);
+      Array.prototype.forEach.call(kl.querySelectorAll(".info, .tip"), function (x) { x.remove(); });
+      var cells = [txt(kl)];
+      kpis.forEach(function (list) {
+        var k = list[i];
+        cells.push(txt(k.querySelector(".kv")) + (txt(k.querySelector(".u")) ? " " + txt(k.querySelector(".u")) : ""));
+      });
+      rows.push(cells.map(function (t, j) { return { text: t, options: { fontFace: FONT_P, fontSize: 12, bold: j === 0, color: "0B2545", fill: i % 2 ? { color: "FFFFFF" } : { color: "F3F6F9" } } }; }));
+    }
+    return rows;
+  }
+
+  function textItems(block) {
+    var items = [];
+    Array.prototype.forEach.call(block.querySelectorAll("p, li, .why-total > div"), function (el) {
+      if (!shown(el) || el.closest(".tip, table, .legend") || el.classList.contains("sub")) return;
+      if (el.tagName === "P" && el.closest("li")) return;
+      if (el.classList.contains("download")) return;
+      if (el.closest(".why-total") && el.tagName !== "DIV") return;
+      var t;
+      if (el.tagName === "DIV") t = txt(el.querySelector(".k")) + ": " + txt(el.querySelector(".v"));
+      else { var c = el.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll(".tip, .info"), function (x) { x.remove(); }); t = txt(c); }
+      if (!t) return;
+      items.push({ text: t, bullet: el.tagName !== "P", num: el.tagName === "LI" && el.parentNode.tagName === "OL" });
+    });
+    return items;
+  }
+
+  function buildPptx() {
+    var pptx = new window.PptxGenJS();
+    pptx.layout = "LAYOUT_WIDE";
+    pptx.title = "When is Australian grid electricity cleanest? " + TAB_NAMES[activeTab];
+    pptx.company = "Sheridan College";
+    var tab = $("tab-" + activeTab);
+    var cover = pptx.addSlide();
+    cover.background = { color: "0B2545" };
+    cover.addShape(pptx.ShapeType.rect, { x: 0, y: 7.2, w: PX.W, h: 0.3, fill: { color: "13A89E" }, line: { color: "13A89E" } });
+    cover.addText("Sheridan College research for the CAAI Lab and CarbonSuite | December 2026", { x: 0.8, y: 1.6, w: 11.7, h: 0.4, fontFace: FONT_P, fontSize: 14, bold: true, color: "9FD9D4" });
+    cover.addText("When is Australian grid electricity cleanest?", { x: 0.8, y: 2.1, w: 11.7, h: 1.2, fontFace: FONT_P, fontSize: 38, bold: true, color: "FFFFFF" });
+    cover.addText(TAB_NAMES[activeTab] + ": " + txt($("regions-line")), { x: 0.8, y: 3.4, w: 11.7, h: 0.6, fontFace: FONT_P, fontSize: 22, color: "CFE7E4" });
+    cover.addText("Hourly electricity generation and emissions, 2026 (1 December 2025 to 30 November 2026) compared with 2025. Emissions intensity is in tonnes of carbon dioxide equivalent per megawatt hour (t CO2e/MWh). Lower is cleaner.",
+      { x: 0.8, y: 4.3, w: 11.2, h: 1.0, fontFace: FONT_P, fontSize: 14, color: "D8E2EC", valign: "top" });
+
+    var blocks = [];
+    Array.prototype.forEach.call(tab.children, function (ch) {
+      if (ch.hidden || !shown(ch) || ch.classList.contains("controls")) return;
+      if (ch.classList.contains("two-col")) Array.prototype.forEach.call(ch.children, function (c) { blocks.push(c); });
+      else if (ch.tagName === "DETAILS" && !ch.open) return;
+      else blocks.push(ch);
+    });
+    var jobs = Promise.resolve();
+    blocks.forEach(function (block) {
+      jobs = jobs.then(function () {
+        var title = txt(block.querySelector("h2")) || TAB_NAMES[activeTab];
+        var subEl = block.querySelector(".sub");
+        var sub = subEl && shown(subEl) ? txt(subEl) : "";
+        var legs = block.querySelectorAll(".legend");
+        var legend = Array.prototype.map.call(legs, function (l) {
+          return Array.prototype.map.call(l.querySelectorAll(".leg-item, span"), txt).filter(function (t, i, a) { return t && a.indexOf(t) === i; }).join(", ");
+        }).filter(Boolean)[0] || "";
+        var cards = block.querySelector("#ov-cards") ? cardsTable(block) : null;
+        if (cards) { addTable(pptx, title, sub, cards, cards[0].length); return; }
+        if (block.querySelector("#kpi-pair")) { var kt = kpiTable(block); if (kt) addTable(pptx, "Headline measures", "", kt, kt[0].length); return; }
+        var charts = Array.prototype.filter.call(block.querySelectorAll(".js-plotly-plot"), shown);
+        var step = Promise.resolve();
+        if (charts.length) {
+          step = Promise.all(charts.map(function (el) {
+            return Plotly.toImage(el, { format: "png", width: el.offsetWidth, height: el.offsetHeight, scale: 2 }).then(function (url) {
+              return { url: url, ar: el.offsetWidth / el.offsetHeight, label: chartLabel(el) };
+            });
+          })).then(function (imgs) {
+            var slide = pptx.addSlide();
+            var y0 = slideHead(pptx, slide, title, sub, legend);
+            var n = imgs.length, cols = n >= 5 ? 3 : n >= 2 ? 2 : 1, rowsN = Math.ceil(n / cols);
+            var cw = PX.CW / cols, chH = (6.9 - y0) / rowsN;
+            imgs.forEach(function (im, i) {
+              var cx = PX.L + (i % cols) * cw, cy = y0 + Math.floor(i / cols) * chH;
+              var top = cy;
+              if (im.label) { slide.addText(im.label, { x: cx, y: cy, w: cw - 0.15, h: 0.28, fontFace: FONT_P, fontSize: 11, bold: true, color: "0B2545" }); top += 0.3; }
+              var bw = cw - 0.15, bh = chH - (top - cy) - 0.08;
+              var w = bw, h = w / im.ar;
+              if (h > bh) { h = bh; w = h * im.ar; }
+              slide.addImage({ data: im.url, x: cx, y: top, w: w, h: h });
+            });
+          });
+        }
+        return step.then(function () {
+          Array.prototype.forEach.call(block.querySelectorAll("table"), function (t) {
+            if (!shown(t) || t.closest(".yoy-narrow")) return;
+            var rows = tableRows(t);
+            if (rows.length) addTable(pptx, title, sub, rows, Math.max.apply(null, rows.map(function (r) { return r.reduce(function (a, c) { return a + (c.options.colspan || 1); }, 0); })));
+          });
+          var items = textItems(block);
+          if (items.length && !(charts.length && block.classList.contains("exhibit"))) addTextSlides(pptx, title, charts.length ? "" : sub, items);
+        });
+      });
+    });
+    return jobs.then(function () {
+      var end = pptx.addSlide();
+      slideHead(pptx, end, "Source and notes", "", "");
+      var notes = Array.prototype.map.call(document.querySelectorAll(".footer p"), function (p) { return { text: txt(p), options: { breakLine: true, paraSpaceAfter: 10 } }; });
+      end.addText(notes, { x: PX.L, y: 1.3, w: PX.CW, h: 5.5, fontFace: FONT_P, fontSize: 12, color: "0B2545", valign: "top" });
+      return pptx.writeFile({ fileName: "Grid_emissions_" + TAB_NAMES[activeTab].replace(/ /g, "_") + ".pptx" });
+    });
   }
 
   function renderOverview() {
