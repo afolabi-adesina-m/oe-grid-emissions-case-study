@@ -8,9 +8,9 @@ Open the page at [afolabi-adesina-m.github.io/oe-grid-emissions-case-study](http
 
 Use the menu on the left (along the top on a phone). Each tab has its own link.
 
-- [Overview](https://afolabi-adesina-m.github.io/oe-grid-emissions-case-study/#overview): all six regions, with cards, a ranking, the average day, monthly intensity and fuel mix.
+- [Overview](https://afolabi-adesina-m.github.io/oe-grid-emissions-case-study/#overview): all six regions, with cards, a ranking, the average day, wholesale price against emissions by hour, monthly intensity and fuel mix.
 - [Comparison](https://afolabi-adesina-m.github.io/oe-grid-emissions-case-study/#comparison): choose two regions and a month, with the year on year table.
-- [Timing matters](https://afolabi-adesina-m.github.io/oe-grid-emissions-case-study/#timing): the gap between the cleanest and dirtiest hour, hours above and below the annual average, and example load shapes.
+- [Timing matters](https://afolabi-adesina-m.github.io/oe-grid-emissions-case-study/#timing): the gap between the cleanest and dirtiest hour, a shift calculator (emissions avoided and wholesale cost saved by moving use between hours), hours above and below the annual average, and example load shapes.
 - [Why interval data](https://afolabi-adesina-m.github.io/oe-grid-emissions-case-study/#interval): estimated electricity charges and likely savings from published rates, with the emissions change for the same shift.
 - [Data and method](https://afolabi-adesina-m.github.io/oe-grid-emissions-case-study/#method): sources, dates, limits and downloads.
 
@@ -29,6 +29,10 @@ Rates are for small business time of use plans, retrieved on 2 December 2026. Al
 Every rate, with its source link and dates, is in [assets/rates_sources.csv](assets/rates_sources.csv) and [assets/rates.json](assets/rates.json). No rate has been estimated or interpolated.
 
 Limits: one reference network per region, public holidays are ignored, retail windows follow the local clock while the emissions hours use market time (no daylight saving), and plans with capacity (demand) charges or stepped usage blocks are left out. The full list is on the Data and method tab.
+
+## Source of the wholesale prices
+
+Hourly market prices for each region from [Open Electricity](https://openelectricity.org.au), API version 4, retrieved December 2026, under the same licence as the emissions data. Wholesale prices are what electricity is bought and sold for in the market, not retail rates. Two hours in Western Australia have no published price.
 
 ## Source of the emissions data
 

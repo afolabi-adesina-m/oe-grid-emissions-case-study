@@ -53,6 +53,16 @@
   <div class="legend" id="ov-prof-leg" aria-hidden="true"></div>
   <div class="small-multiples" id="ov-prof"></div>
 </section>
+<section class="exhibit" id="ov-price-block">
+  <div class="ex-head"><div class="ex-title"><h2 id="ov-price-title">Wholesale price and emissions through the day</h2>
+      <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ov-price"><span class="info" aria-hidden="true">i</span>
+      <span class="tip" id="tip-ov-price" role="tooltip">Bars are the average wholesale price in each hour of the day across 2026, in dollars per megawatt hour. The line is the average emissions intensity of the same hour. A wholesale price is what electricity is bought and sold for in the market, not a retail rate. All six charts use the same scales. The teal circle marks the cleanest hour. Times are market time.</span></span>
+    </div>
+    <p class="sub">Average wholesale price ($ per MWh, left axis) and average intensity (t CO2e per MWh, right axis) for each hour of the day, 2026.</p>
+  </div>
+  <div class="legend" id="ov-price-leg" aria-hidden="true"></div>
+  <div class="small-multiples" id="ov-price"></div>
+</section>
 <section class="exhibit" id="ov-month-block">
   <div class="ex-head"><div class="ex-title"><h2>Monthly intensity by region</h2>
       <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-ov-month"><span class="info" aria-hidden="true">i</span>
@@ -212,6 +222,25 @@
   <div class="legend" id="tm-spread-leg" aria-hidden="true"></div>
   <div id="tm-spread" class="single"></div>
 </section>
+<section class="block" id="tm-calc-block">
+  <div class="ex-title"><h2 class="block-title" id="calc-title">Shift calculator</h2>
+    <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-calc"><span class="info" aria-hidden="true">i</span>
+    <span class="tip" id="tip-calc" role="tooltip">The same amount of use moves every day of 2026, spread evenly across the hours in the block. Emissions avoided are the energy moved times the difference in each day's intensity between the two hours. Wholesale cost saved is the energy moved times the difference in each day's wholesale price. Click a point on the chart to choose that destination.</span></span>
+  </div>
+  <p class="sub">Move a block of use each day and see the emissions avoided and the wholesale cost saved over the year.</p>
+  <p class="why-label">Wholesale prices, not a retail bill; a retail rate adds network charges, other costs and the retailer's margin</p>
+  <div class="calc-controls">
+    <label class="ctrl-field"><span class="ctrl-label">Region</span><select id="calc-region"></select></label>
+    <label class="ctrl-field"><span class="ctrl-label">Energy moved each day (MWh)</span><input type="number" id="calc-mwh" min="0.001" step="0.1" value="1"></label>
+    <label class="ctrl-field"><span class="ctrl-label">Hours in the block</span><select id="calc-block"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option></select></label>
+    <label class="ctrl-field"><span class="ctrl-label">Move use away from (start hour)</span><select id="calc-from"></select></label>
+    <label class="ctrl-field"><span class="ctrl-label">Move it to (start hour)</span><select id="calc-to"></select></label>
+  </div>
+  <div class="why-total calc-tiles" id="calc-tiles" aria-live="polite"></div>
+  <div class="legend" id="calc-leg" aria-hidden="true"></div>
+  <div id="calc-chart" class="single"></div>
+  <p class="why-small" id="calc-note"></p>
+</section>
 <section class="exhibit" id="tm-above-block">
   <div class="ex-head"><div class="ex-title"><h2>Hours above and below the annual average</h2>
       <span class="has-tip" tabindex="0" role="group" aria-describedby="tip-tm-above"><span class="info" aria-hidden="true">i</span>
@@ -289,6 +318,15 @@
   </ul>
 </section>
 <section class="block">
+  <h2 class="block-title">Wholesale price data</h2>
+  <ul class="method-list">
+    <li>Source: <a href="https://openelectricity.org.au" target="_blank" rel="noopener">Open Electricity</a>, API version 4, market price for each region, hourly, retrieved December 2026. The hourly value is the average of the five minute prices in that hour. Same licence as the emissions data.</li>
+    <li>Covers 2026 (1 December 2025 to 30 November 2026), every hour in all six regions, in Australian dollars per megawatt hour ($ per MWh). Two hours in Western Australia have no published price and are left out of the hourly averages.</li>
+    <li>The chart and the shift calculator use the average of each hour of the day over the 365 days. Because the calculator moves the same amount every day, this gives the same totals as adding up each day.</li>
+    <li>A wholesale price is what electricity is bought and sold for in the market. It is not what a business pays: a retail rate adds network charges, other costs and the retailer's margin. Wholesale prices show when electricity is cheap or dear to supply; published retail rates are on the Why interval data tab.</li>
+  </ul>
+</section>
+<section class="block">
   <h2 class="block-title">Electricity rate sources</h2>
   <p class="sub">Rates are for small business time of use plans. Retrieved on the date shown. All rates on the site include GST.</p>
   <div id="mt-rates"></div>
@@ -311,11 +349,13 @@
 
 <footer class="footer">
 <p>Source: Open Electricity (openelectricity.org.au), API version 4, retrieved December 2026. Licensed under Creative Commons Attribution NonCommercial 4.0 (CC BY-NC 4.0) and used here for Sheridan College research for the CAAI Lab and CarbonSuite.</p>
+<p>Wholesale prices: Open Electricity (openelectricity.org.au), API version 4, hourly market price for each region, retrieved December 2026, under the same licence. Wholesale prices are not retail rates.</p>
 <p>Notes: emissions intensity is shown in tonnes of carbon dioxide equivalent (t CO2e) per megawatt hour (MWh), the same number as kilograms per kilowatt hour (kg CO2e per kWh). Lower is cleaner. Intensity is emissions from generation inside each region divided by generation in that region, so it excludes imports between regions and is not the official National Greenhouse Accounts factor. Generation includes battery discharging and excludes battery charging and pumped hydro load. Times are local market time: Australian Eastern Standard Time, with no daylight saving, for New South Wales, Queensland, Victoria, South Australia and Tasmania, and Australian Western Standard Time for Western Australia. 2025 is 3 December 2024 to 30 November 2025, and starts on 3 December 2024, not 1 December 2024, because the data source allows access to only the last 730 days. 2026 is 1 December 2025 to 30 November 2026. This page holds all of its data and makes no calls to any service.</p>
 </footer>
 <noscript><p class="footer">This page needs JavaScript to draw the charts.</p></noscript>
 <script src="assets/plotly.min.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/rates.js"></script>
+<script src="assets/prices.js"></script>
 <script src="assets/page.js"></script>
 </body></html>

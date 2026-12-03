@@ -1521,7 +1521,10 @@
         '<div class="rc-row"><span>Renewable share, 2026</span><strong>' + (h.ren * 100).toFixed(0) + "%</strong></div>" +
         '<div class="rc-row"><span>Cleanest hour</span><strong>' + hs(h.clean_h) + " (" + num(h.clean_i) + ")</strong></div>" +
         '<div class="rc-row"><span>Dirtiest hour</span><strong>' + hs(h.dirty_h) + " (" + num(h.dirty_i) + ")</strong></div>" +
-        '<div class="rc-row"><span>Gap between them</span><strong>' + num(h.saving) + "</strong></div></div>";
+        '<div class="rc-row"><span>Gap between them</span><strong>' + num(h.saving) + "</strong></div>" +
+        (hasPrice(id) ? '<div class="rc-row"><span>Average wholesale price, 2026</span><strong>$' + Math.round(P.regions[id].avgPrice) + " per MWh</strong></div>" +
+          '<div class="rc-row"><span>Wholesale price, cleanest against dirtiest hour</span><strong>' + perMwh(priceGap(id)) + (priceGap(id) >= 0 ? " lower" : " higher") + "</strong></div>" : "") +
+        "</div>";
     }).join("");
     $("ov-cards").innerHTML = html;
   }
@@ -1648,7 +1651,7 @@
     var n = ids.map(function (id) { return SHORT[id]; });
     return n.length < 2 ? n.join("") : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
   }
-  // Three headline points, worked out from the data on the page.
+  // Headline points, worked out from the data on the page.
   function renderSummary() {
     var host = $("ov-summary-list");
     if (!host) return;
@@ -1675,7 +1678,17 @@
     });
     var p3 = "Average intensity fell from 2025 to 2026 in " + WORDS[fell.length] + " of the " + WORDS[total] + " regions" +
       (rose.length ? " and rose in " + listNames(rose) : "") + ", so the value of shifting use should be checked each year for each region.";
-    host.innerHTML = [p1, p2, p3].map(function (t) { return "<li>" + escapeHtml(t) + "</li>"; }).join("");
+    var pts = [p1, p2, p3];
+    if (hasPrice(ids[0])) {
+      var same = ids.filter(function (id) { return cheapestHour(id) === region(id).head.clean_h; });
+      var diff = ids.filter(function (id) { return same.indexOf(id) < 0; });
+      var gaps = ids.map(priceGap), lo = Math.min.apply(null, gaps), hi = Math.max.apply(null, gaps);
+      pts.push((same.length ? "The cheapest hour on the wholesale market is also the cleanest hour in " + listNames(same) + ". " : "") +
+        (diff.length ? "Elsewhere it is close: " + diff.map(function (id) { return SHORT[id] + " (cheapest " + hs(cheapestHour(id)) + ", cleanest " + hs(region(id).head.clean_h) + ")"; }).join(", ") + ". " : "") +
+        (lo > 0 ? "In every region the average wholesale price is lower in the cleanest hour than in the dirtiest, by $" + Math.round(lo) + " to $" + Math.round(hi) + " per MWh, so the same move cuts emissions and wholesale cost together."
+          : "The wholesale price in the cleanest hour ranges from $" + Math.round(-hi) + " to $" + Math.round(-lo) + " per MWh against the dirtiest hour."));
+    }
+    host.innerHTML = pts.map(function (t) { return "<li>" + escapeHtml(t) + "</li>"; }).join("");
   }
 
   // Practical steps for the two regions chosen on the Comparison tab.
@@ -1948,11 +1961,185 @@
     });
   }
 
+  /* ---------- Wholesale prices (assets/prices.js, built by build_prices.py) ---------- */
+  var P = window.PRICES || null;
+  var PRICE_BAR = "#E3C27A", PRICE_NEG = "#C98A1B", GOLD = "#B07A12";
+  function hasPrice(id) { return !!(P && P.regions && P.regions[id]); }
+  function money0(x) {
+    var n = Math.round(Math.abs(x));
+    return (x < 0 ? "minus $" : "$") + n.toLocaleString("en-AU");
+  }
+  function perMwh(x) { return "$" + Math.round(Math.abs(x)).toLocaleString("en-AU") + " per MWh"; }
+  function cheapestHour(id) {
+    var p = P.regions[id].p, b = null;
+    for (var h = 0; h < 24; h++) if (p[h] != null && (b === null || p[h] < p[b])) b = h;
+    return b;
+  }
+  function dearestHour(id) {
+    var p = P.regions[id].p, b = null;
+    for (var h = 0; h < 24; h++) if (p[h] != null && (b === null || p[h] > p[b])) b = h;
+    return b;
+  }
+  // Wholesale price at the dirtiest hour minus the price at the cleanest hour: what the same move saves per MWh.
+  function priceGap(id) {
+    var h = region(id).head, p = P.regions[id].p;
+    return p[h.dirty_h] - p[h.clean_h];
+  }
+
+  function renderOvPrice() {
+    var host = $("ov-price");
+    if (!host) return;
+    if (!hasPrice(C.regions[0])) { host.innerHTML = "<p>No wholesale prices loaded.</p>"; return; }
+    if (!host.dataset.built) {
+      host.innerHTML = C.regions.map(function (id) {
+        return '<div class="sm"><div class="sm-title" id="spt-' + id + '"></div><div id="sp-' + id + '"></div></div>';
+      }).join("");
+      host.dataset.built = "1";
+    }
+    var pmin = 0, pmax = 0, imax = 0;
+    C.regions.forEach(function (id) {
+      P.regions[id].p.forEach(function (v) { if (v != null) { pmin = Math.min(pmin, v); pmax = Math.max(pmax, v); } });
+      P.regions[id].i.forEach(function (v) { if (v != null) imax = Math.max(imax, v); });
+    });
+    pmax *= 1.08; imax *= 1.08;
+    // line the zero of the right axis up with the zero of the left axis
+    var frac = pmin < 0 ? -pmin / (pmax - pmin) : 0;
+    var y2 = [frac ? -imax * frac / (1 - frac) : 0, imax];
+    var ht = hourTicks(), hours = [];
+    for (var i = 0; i < 24; i++) hours.push(i);
+    C.regions.forEach(function (id) {
+      var pr = P.regions[id], r = region(id), ch = cheapestHour(id), cl = r.head.clean_h;
+      var same = ch === cl;
+      $("spt-" + id).innerHTML = "<strong>" + escapeHtml(SHORT[id]) + "</strong><span>" +
+        (same ? "Cheapest and cleanest hour: " + hs(ch) : "Cheapest hour " + hs(ch) + ", cleanest " + hs(cl)) + "</span>";
+      var data = [
+        { type: "bar", x: hours, y: pr.p, marker: { color: pr.p.map(function (v) { return v != null && v < 0 ? PRICE_NEG : PRICE_BAR; }) },
+          hovertemplate: "%{x}:00, average wholesale price: $%{y:,.0f} per MWh<extra></extra>" },
+        { type: "scatter", mode: "lines", x: hours, y: pr.i, yaxis: "y2", line: { color: REG_COL[id], width: 2.4 },
+          hovertemplate: "%{x}:00, average intensity: %{y:.2f} " + UNIT + "<extra></extra>" },
+        mark(cl, pr.i[cl], "Cleanest hour", hs(cl) + ": " + num(pr.i[cl]) + " " + UNIT, TEAL)
+      ];
+      data[2].yaxis = "y2";
+      plot("sp-" + id, data, baseLayout(200, {
+        margin: { l: 44, r: 40, t: 6, b: 30 }, bargap: 0.15,
+        xaxis: { tickvals: ht.tickvals, ticktext: ht.ticktext, range: ht.range, tickfont: { color: GREY, size: 10 } },
+        yaxis: { range: [pmin < 0 ? pmin * 1.08 : 0, pmax], nticks: 4, tickprefix: "$", zeroline: pmin < 0, zerolinecolor: AXIS },
+        yaxis2: { overlaying: "y", side: "right", range: y2, nticks: 4, showgrid: false, zeroline: false, tickformat: ".1f",
+          tickfont: { color: GREY, size: 10 } }
+      }));
+    });
+    $("ov-price-leg").innerHTML = htmlLegend([
+      { label: "Average wholesale price, $ per MWh (left axis)", colour: PRICE_BAR },
+      { label: "Average intensity, t CO2e per MWh (right axis, colour of each region)", colour: NAVY, kind: "line" }]);
+    var same = C.regions.filter(function (id) { return cheapestHour(id) === region(id).head.clean_h; });
+    $("ov-price-title").textContent = same.length === C.regions.length ? "In every region the cheapest hour is also the cleanest"
+      : same.length ? "The cheapest wholesale hour is the cleanest hour in " + listNames(same) + ", and close to it elsewhere"
+      : "The cheapest wholesale hour falls close to the cleanest hour";
+  }
+
+  /* Shift calculator on the Timing matters tab */
+  var calc = { region: "NSW1", mwh: 1, block: 1, from: 18, to: 12 };
+  function calcRows() {
+    var pr = P.regions[calc.region], per = calc.mwh / calc.block, days = pr.days, rows = [];
+    var src = [];
+    for (var k = 0; k < calc.block; k++) src.push((calc.from + k) % 24);
+    for (var d = 0; d < 24; d++) {
+      var dst = [], t = 0, m = 0, overlap = false;
+      for (var j = 0; j < calc.block; j++) {
+        var hd = (d + j) % 24, hsrc = src[j];
+        dst.push(hd);
+        if (src.indexOf(hd) >= 0) overlap = true;
+        t += pr.i[hsrc] - pr.i[hd];
+        m += pr.p[hsrc] - pr.p[hd];
+      }
+      rows.push({ to: d, tonnes: t * per * days, dollars: m * per * days, overlap: overlap, days: days });
+    }
+    return rows;
+  }
+  function blockWords(h) { return calc.block === 1 ? hs(h) : hs(h) + " to " + hs((h + calc.block) % 24); }
+  function tns(x) { var a = Math.abs(x); return (x < 0 ? "minus " : "") + (a >= 10 ? a.toFixed(1) : a.toFixed(2)); }
+  function bestBy(rows, key) {
+    // where several hours tie on money, the one that avoids the most emissions wins
+    return rows.filter(function (r) { return !r.overlap; }).slice().sort(function (a, b) {
+      var ka = Math.round(a[key] * 100), kb = Math.round(b[key] * 100);
+      return kb - ka || b.tonnes - a.tonnes;
+    })[0];
+  }
+  function renderCalc() {
+    var host = $("calc-chart");
+    if (!host) return;
+    if (!hasPrice(calc.region)) { host.innerHTML = "<p>No wholesale prices loaded.</p>"; return; }
+    var rows = calcRows(), pick = rows[calc.to], name = SHORT[calc.region];
+    var amount = (Math.round(calc.mwh * 1000) / 1000).toLocaleString("en-AU");
+    var move = calc.block === 1 ? amount + " MWh a day from " + hs(calc.from) + " to " + hs(calc.to)
+      : amount + " MWh a day from the " + calc.block + " hours starting " + hs(calc.from) + " to the " + calc.block + " hours starting " + hs(calc.to);
+    $("calc-title").textContent = pick.overlap ? "Choose a destination outside " + blockWords(calc.from) + ", the hours being moved"
+      : "Moving " + move + " in " + name + " avoids " + tns(pick.tonnes) + " t CO2e and " + (pick.dollars >= 0 ? "saves " : "adds ") +
+        money0(Math.abs(pick.dollars)) + " in wholesale cost over " + pick.days + " days";
+    var bt = bestBy(rows, "tonnes"), bd = bestBy(rows, "dollars");
+    var perT = pick.tonnes / (calc.mwh * pick.days), perD = pick.dollars / (calc.mwh * pick.days);
+    $("calc-tiles").innerHTML = pick.overlap ? "" :
+      '<div><span class="k">Emissions avoided</span><span class="v">' + tns(pick.tonnes) + ' t CO2e</span><span class="s">over ' + pick.days + " days; " + tns(perT) + " t per MWh moved</span></div>" +
+      '<div class="gold"><span class="k">Wholesale cost ' + (pick.dollars >= 0 ? "saved" : "added") + '</span><span class="v">' + money0(Math.abs(pick.dollars)) + '</span><span class="s">over ' + pick.days + " days; " + perMwh(perD) + " moved</span></div>" +
+      '<div><span class="k">Destination that avoids the most emissions</span><span class="v">' + blockWords(bt.to) + '</span><span class="s">' + tns(bt.tonnes) + " t CO2e and " + money0(bt.dollars) + " saved</span></div>" +
+      '<div class="gold"><span class="k">Destination that saves the most wholesale cost</span><span class="v">' + blockWords(bd.to) + '</span><span class="s">' + tns(bd.tonnes) + " t CO2e and " + money0(bd.dollars) + " saved</span></div>";
+    var ok = rows.filter(function (r) { return !r.overlap && r.to !== calc.to; });
+    var data = [
+      { type: "scatter", mode: "markers+text", x: ok.map(function (r) { return r.dollars; }), y: ok.map(function (r) { return r.tonnes; }),
+        text: ok.map(function (r) { return r.tonnes > 0 && r.dollars > 0 ? hs(r.to) : ""; }), textposition: "top center", textfont: { size: 10, color: GREY },
+        customdata: ok.map(function (r) { return [blockWords(r.to), r.to]; }), marker: { size: 9, color: "#B8C4D1", line: { width: 1, color: "white" } },
+        hovertemplate: "Move to %{customdata[0]}<br>%{y:,.1f} t CO2e avoided<br>$%{x:,.0f} wholesale cost saved<extra></extra>" }
+    ];
+    if (!pick.overlap) data.push({ type: "scatter", mode: "markers", x: [pick.dollars], y: [pick.tonnes], customdata: [[blockWords(pick.to), pick.to]],
+      marker: { size: 15, color: TEAL, line: { width: 2, color: NAVY } },
+      hovertemplate: "Chosen: %{customdata[0]}<br>%{y:,.1f} t CO2e avoided<br>$%{x:,.0f} wholesale cost saved<extra></extra>" });
+    var notes = [];
+    if (bt) notes.push({ x: bt.dollars, y: bt.tonnes, text: "Most emissions avoided: " + hs(bt.to), showarrow: true, arrowcolor: TEAL, font: { size: 11, color: TEAL }, ax: 0, ay: -34, bgcolor: "white" });
+    if (bd && bd.to !== bt.to) notes.push({ x: bd.dollars, y: bd.tonnes, text: "Most money saved: " + hs(bd.to), showarrow: true, arrowcolor: GOLD, font: { size: 11, color: GOLD }, ax: 0, ay: 40, bgcolor: "white" });
+    var narrow = window.innerWidth < 720;
+    if (narrow) notes.forEach(function (n) { n.ax = n.x > 0 ? -40 : 40; });
+    plot("calc-chart", data, baseLayout(narrow ? 360 : 420, {
+      margin: { l: 60, r: 20, t: 20, b: 50 }, annotations: notes,
+      xaxis: { title: { text: "Wholesale cost saved over the year ($)" }, tickprefix: "$", separatethousands: true, zeroline: true, zerolinecolor: AXIS, showgrid: true, gridcolor: GRID },
+      yaxis: { title: { text: "Emissions avoided over the year (t CO2e)" }, zeroline: true, zerolinecolor: AXIS }
+    }));
+    $("calc-leg").innerHTML = htmlLegend([{ label: "Chosen destination", colour: TEAL }, { label: "Other destinations (click one to choose it)", colour: "#B8C4D1" }]);
+    var pr = P.regions[calc.region];
+    $("calc-note").textContent = "Each point is one destination hour. Points up and to the right avoid emissions and save wholesale cost. Uses every day of 2026 (" +
+      pr.days + " days) in " + name + "; the same amount moves every day. " +
+      (pr.missingPriceHours ? pr.missingPriceHours + " hours of the year have no published price and are left out of the hourly averages. " : "") +
+      "Wholesale prices are not a retail bill; see Why interval data for published retail rates.";
+  }
+  function calcInit() {
+    var rs = $("calc-region");
+    if (!rs || rs.dataset.bound) return false;
+    rs.dataset.bound = "1";
+    rs.innerHTML = C.regions.map(function (id) { return '<option value="' + id + '">' + escapeHtml(SHORT[id]) + "</option>"; }).join("");
+    var hopts = "";
+    for (var h = 0; h < 24; h++) hopts += '<option value="' + h + '">' + hs(h) + (h === 12 ? " (midday)" : "") + "</option>";
+    $("calc-from").innerHTML = hopts; $("calc-to").innerHTML = hopts;
+    rs.value = calc.region; $("calc-from").value = calc.from; $("calc-to").value = calc.to;
+    $("calc-mwh").value = calc.mwh; $("calc-block").value = calc.block;
+    rs.addEventListener("change", function () { calc.region = this.value; renderCalc(); });
+    $("calc-from").addEventListener("change", function () { calc.from = +this.value; renderCalc(); });
+    $("calc-to").addEventListener("change", function () { calc.to = +this.value; renderCalc(); });
+    $("calc-block").addEventListener("change", function () { calc.block = +this.value; renderCalc(); });
+    $("calc-mwh").addEventListener("input", function () { var v = parseFloat(this.value); if (isFinite(v) && v > 0) { calc.mwh = v; renderCalc(); } });
+    renderCalc();
+    $("calc-chart").on("plotly_click", function (ev) {
+      var pt = ev.points && ev.points[0];
+      if (!pt || !pt.customdata) return;
+      calc.to = +pt.customdata[1]; $("calc-to").value = calc.to; renderCalc();
+    });
+    return true;
+  }
+
   function renderOverview() {
     renderSummary();
     renderOvCards();
     renderOvBars();
     renderOvProfiles();
+    renderOvPrice();
     renderOvMonth();
     renderOvMix();
   }
@@ -1977,6 +2164,7 @@
   }
 
   function renderTiming() {
+    if (!calcInit()) renderCalc();
     var hm = head12Months();
     var labels = hm.map(function (m) { return m.cal; });
     var best = { v: -1 }, meanBy = {};
@@ -2069,6 +2257,7 @@
       "Tasmania and Western Australia use one regulated tariff each, because no Consumer Data Right retailer plans are published for them.",
       exN + " small business time of use plans were left out because their prices depend on a capacity (demand) charge or stepped usage blocks that need interval data to price. Controlled load plans are also not modelled.",
       "Retailer plans are listed as published on the retrieval date and can change or be withdrawn. Plans with identical rates are shown once.",
+      "Wholesale prices are the price at which electricity is bought and sold in the wholesale market in each region. A business pays a retail rate, which adds network charges, other costs and the retailer's margin, so wholesale savings show the direction and timing of the gain, not the change in a bill.",
       "The worked example moves a fixed amount of use from the highest priced weekday window to the lowest priced weekday window. It is an estimate using published rates, not a quote. Actual savings depend on the contract and on interval data."
     ];
     $("mt-limits").innerHTML = limits.map(function (l) { return "<li>" + escapeHtml(l) + "</li>"; }).join("");

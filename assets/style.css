@@ -257,3 +257,13 @@ html.printing .layout .page{padding:0}
 .up-result{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}
 .why-small a{color:var(--better);font-weight:bold}
 @media (max-width:900px){.up-tiles{grid-template-columns:1fr 1fr}}
+/* wholesale price and shift calculator (3 December 2026) */
+.calc-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:12px 0 4px}
+.calc-controls > *{min-width:0}
+.calc-controls select,.calc-controls input{width:100%;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:var(--navy);border:1px solid var(--rule);border-radius:4px;background:#fff;padding:8px 10px;box-sizing:border-box}
+.calc-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.calc-tiles > div.gold{border-left-color:#C98A1B}
+.calc-tiles .s{display:block;font-size:12px;color:var(--grey);margin-top:2px}
+#calc-chart{cursor:pointer}
+@media (max-width:1100px){.calc-controls,.calc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:620px){.calc-controls,.calc-tiles{grid-template-columns:1fr}}
